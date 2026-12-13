@@ -9,13 +9,12 @@ import QtQuick.Effects
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.kirigami as Kirigami
-import org.kde.plasma.workspace.calendar as PlasmaCalendar
 import org.kde.plasma.plasma5support as P5Support
 
 PlasmoidItem {
     id: root
 
-    // Catppuccin colours: flavour and accent come from the widget\'s Appearance settings
+    // Catppuccin colours: flavour and accent come from the widget's Appearance settings
     MochaPalette {
         id: pal
         flavour: Plasmoid.configuration.flavour
@@ -143,30 +142,17 @@ PlasmoidItem {
                 }
             }
 
-            // Plasma's month view never draws day numbers smaller than 1.35x the
-            // normal font, so render it larger and scale it down to fit: smaller
-            // text, same footprint, clicks still land on the right day.
-            Item {
-                id: monthBox
+            // our own month grid (KDE's draws today in the system highlight colour,
+            // which a widget can't change): today follows the accent
+            MonthGrid {
+                id: month
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.minimumHeight: Kirigami.Units.gridUnit * 6
-                readonly property real s: 0.8
-
-                PlasmaCalendar.MonthView {
-                    id: month
-                    width: monthBox.width / monthBox.s
-                    height: monthBox.height / monthBox.s
-                    scale: monthBox.s
-                    transformOrigin: Item.TopLeft
-                    today: root.now
-                    showWeekNumbers: false
-                    // our compact line above replaces Plasma's month title, tabs and arrows
-                    Component.onCompleted: { viewHeader.visible = false; viewHeader.height = 0; }
-                }
+                today: root.now
             }
 
-            // ---- upcoming events from Google Calendar ----
+            // ---- upcoming events from your calendars ----
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 1

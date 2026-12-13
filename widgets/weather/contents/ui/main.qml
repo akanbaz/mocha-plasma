@@ -15,7 +15,7 @@ import org.kde.kirigami as Kirigami
 PlasmoidItem {
     id: root
 
-    // Catppuccin colours: flavour and accent come from the widget\'s Appearance settings
+    // Catppuccin colours: flavour and accent come from the widget's Appearance settings
     MochaPalette {
         id: pal
         flavour: Plasmoid.configuration.flavour

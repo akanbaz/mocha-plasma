@@ -21,7 +21,7 @@ import org.kde.plasma.plasma5support as P5Support
 PlasmoidItem {
     id: root
 
-    // Catppuccin colours: flavour and accent come from the widget\'s Appearance settings
+    // Catppuccin colours: flavour and accent come from the widget's Appearance settings
     MochaPalette {
         id: pal
         flavour: Plasmoid.configuration.flavour

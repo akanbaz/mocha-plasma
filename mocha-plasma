@@ -38,7 +38,7 @@ widget_title() { python3 -c 'import json,sys,zipfile; m=json.loads(zipfile.ZipFi
 style_title()  { python3 -c 'import json,sys; k=json.load(open(sys.argv[1]))["KPlugin"]; print(k["Name"]+" (panel style) — "+k["Description"])' "$styles/$1/metadata.json"; }
 is_installed() {
     case "$1" in
-        mocha-*) [ -d "$user_styles/$1" ] || [ -d "/usr/share/plasma/desktoptheme/$1" ] ;;
+        mocha-*) [ -e "$user_styles/$1/.mocha-plasma" ] ;;
         *) [ -d "$user_widgets/$prefix.$1" ] || [ -d "/usr/share/plasma/plasmoids/$prefix.$1" ] ;;
     esac
 }
@@ -49,7 +49,12 @@ install_one() {
     case "$1" in
         mocha-*)
             [ -d "$styles/$1" ] || { echo "unknown style: $1" >&2; return 1; }
+            # never replace a style of the same name that mocha-plasma didn't install
+            if [ -d "$user_styles/$1" ] && [ ! -e "$user_styles/$1/.mocha-plasma" ]; then
+                echo "skipped style $1: $user_styles/$1 exists and wasn't installed by mocha-plasma" >&2; return 0
+            fi
             mkdir -p "$user_styles"; rm -rf "${user_styles:?}/$1"; cp -r "$styles/$1" "$user_styles/$1"
+            touch "$user_styles/$1/.mocha-plasma"
             echo "installed style $1 (System Settings → Colours & Themes → Plasma Style)" ;;
         *)
             f=$(widget_file "$1"); [ -n "$f" ] || { echo "unknown widget: $1" >&2; return 1; }
@@ -64,7 +69,8 @@ install_one() {
 }
 remove_one() {
     case "$1" in
-        mocha-*) rm -rf "${user_styles:?}/$1" && echo "removed style $1" ;;
+        mocha-*) if [ -e "$user_styles/$1/.mocha-plasma" ]; then rm -rf "${user_styles:?}/$1" && echo "removed style $1"
+                 else echo "left style $1 alone: not installed by mocha-plasma"; fi ;;
         *) if [ -d "$user_widgets/$prefix.$1" ]; then
                kpackagetool6 -t Plasma/Applet -r "$prefix.$1" >/dev/null && echo "removed widget $1"
            else
@@ -131,7 +137,7 @@ case "${1:-pick}" in
     install) shift; [ $# -gt 0 ] || { echo "install what? see: mocha-plasma list" >&2; exit 1; }
              for n in $(expand "$@"); do install_one "$n"; done ;;
     update) for n in $(all_names); do
-                if [[ $n == mocha-* ]]; then [ -d "$user_styles/$n" ] && install_one "$n"
+                if [[ $n == mocha-* ]]; then [ -e "$user_styles/$n/.mocha-plasma" ] && install_one "$n"
                 else [ -d "$user_widgets/$prefix.$n" ] && install_one "$n"; fi
             done; true ;;
     remove|uninstall) shift; for n in $(expand "$@"); do remove_one "$n"; done ;;

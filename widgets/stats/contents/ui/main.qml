@@ -14,7 +14,7 @@ import org.kde.ksysguard.sensors as Sensors
 PlasmoidItem {
     id: root
 
-    // Catppuccin colours: flavour and accent come from the widget\'s Appearance settings
+    // Catppuccin colours: flavour and accent come from the widget's Appearance settings
     MochaPalette {
         id: pal
         flavour: Plasmoid.configuration.flavour
