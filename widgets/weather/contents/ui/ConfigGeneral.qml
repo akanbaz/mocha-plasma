@@ -55,6 +55,7 @@ KCM.SimpleKCM {
 
     Kirigami.FormLayout {
         QQC2.ComboBox {
+            implicitContentWidthPolicy: QQC2.ComboBox.WidestText
             Kirigami.FormData.label: "Provider:"
             model: page.providers
             textRole: "label"; valueRole: "id"

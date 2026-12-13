@@ -25,6 +25,7 @@ KCM.SimpleKCM {
             valueFromText: t => Math.round(parseFloat(t) * 10)
         }
         QQC2.ComboBox {
+            implicitContentWidthPolicy: QQC2.ComboBox.WidestText
             Kirigami.FormData.label: "Pill style:"
             model: [{ id: "tinted", label: "Tinted" }, { id: "graphite", label: "Graphite (neutral)" }]
             textRole: "label"; valueRole: "id"

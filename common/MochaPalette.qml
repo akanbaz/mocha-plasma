@@ -1,8 +1,8 @@
 /*
-    Palette: Catppuccin colours for the Mocha widgets.
+    MochaPalette: Catppuccin colours for the Mocha widgets.
     The build copies this file into every widget, so each one can do
 
-        Palette {
+        MochaPalette {
             id: pal
             flavour: Plasmoid.configuration.flavour   // "frappe", "macchiato", "mocha"
             accent: Plasmoid.configuration.accent     // "mauve", "blue", "lavender", …

@@ -10,6 +10,7 @@ KCM.SimpleKCM {
 
     Kirigami.FormLayout {
         QQC2.ComboBox {
+            implicitContentWidthPolicy: QQC2.ComboBox.WidestText
             Kirigami.FormData.label: "Pill style:"
             model: [{ id: "tinted", label: "Tinted by the album art" }, { id: "graphite", label: "Graphite (neutral)" }]
             textRole: "label"; valueRole: "id"

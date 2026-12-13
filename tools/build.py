@@ -12,7 +12,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-COMMON = ["Palette.qml", "ConfigAppearance.qml"]
+COMMON = ["MochaPalette.qml", "ConfigAppearance.qml"]
 
 
 def build(name):

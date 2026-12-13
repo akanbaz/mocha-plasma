@@ -15,7 +15,7 @@ KCM.SimpleKCM {
     property string cfg_flavourDefault
     property string cfg_accentDefault
 
-    Palette {
+    MochaPalette {
         id: pal
         flavour: page.cfg_flavour
         accent: page.cfg_accent
@@ -29,6 +29,7 @@ KCM.SimpleKCM {
 
     Kirigami.FormLayout {
         QQC2.ComboBox {
+            implicitContentWidthPolicy: QQC2.ComboBox.WidestText
             Kirigami.FormData.label: "Flavour:"
             model: page.flavourList
             textRole: "label"
@@ -37,16 +38,17 @@ KCM.SimpleKCM {
             onActivated: page.cfg_flavour = currentValue
         }
 
-        Flow {
+        GridLayout {
             Kirigami.FormData.label: "Accent:"
-            Layout.maximumWidth: Kirigami.Units.gridUnit * 16
-            spacing: Kirigami.Units.smallSpacing
+            columns: 7
+            rowSpacing: Kirigami.Units.smallSpacing
+            columnSpacing: Kirigami.Units.smallSpacing
             Repeater {
                 model: pal.accents
                 delegate: QQC2.AbstractButton {
                     required property string modelData
-                    width: Kirigami.Units.gridUnit * 1.6
-                    height: width
+                    Layout.preferredWidth: Kirigami.Units.gridUnit * 1.6
+                    Layout.preferredHeight: Kirigami.Units.gridUnit * 1.6
                     checkable: true
                     checked: page.cfg_accent === modelData
                     onClicked: page.cfg_accent = modelData

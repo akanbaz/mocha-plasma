@@ -18,7 +18,7 @@ PlasmoidItem {
     id: root
 
     // Catppuccin colours: flavour and accent come from the widget\'s Appearance settings
-    Palette {
+    MochaPalette {
         id: pal
         flavour: Plasmoid.configuration.flavour
         accent: Plasmoid.configuration.accent
