@@ -1,0 +1,227 @@
+/*
+    Mocha Calendar: a glossy glass month calendar for the desktop, with
+    today's date and the time in a slim header.
+*/
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Controls as QQC2
+import QtQuick.Effects
+import org.kde.plasma.plasmoid
+import org.kde.plasma.core as PlasmaCore
+import org.kde.kirigami as Kirigami
+import org.kde.plasma.workspace.calendar as PlasmaCalendar
+import org.kde.plasma.plasma5support as P5Support
+
+PlasmoidItem {
+    id: root
+
+    // Catppuccin colours: flavour and accent come from the widget\'s Appearance settings
+    Palette {
+        id: pal
+        flavour: Plasmoid.configuration.flavour
+        accent: Plasmoid.configuration.accent
+    }
+
+    // helper scripts ship inside the widget, in contents/code
+    function codeCmd(name) {
+        const dir = decodeURIComponent(Qt.resolvedUrl("../code/").toString().replace(/^file:\/\//, ""));
+        return (name.endsWith(".sh") ? "bash " : "python3 ") + "'" + dir + name + "'";
+    }
+
+    readonly property color text: pal.text
+    readonly property color subtext: pal.subtext0
+
+    Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
+    preferredRepresentation: fullRepresentation
+
+    property date now: new Date()
+
+    // tick exactly on the second boundary so the clock never lags
+    Timer {
+        interval: 1000 - (new Date()).getMilliseconds()
+        running: true
+        repeat: true
+        onTriggered: { root.now = new Date(); interval = 1000 - root.now.getMilliseconds(); }
+    }
+
+    readonly property string timeFormat: (Plasmoid.configuration.use24h ? "HH:mm" : "h:mm")
+                                         + (Plasmoid.configuration.showSeconds ? ":ss" : "")
+
+    // ---- Google Calendar (private iCal link, see contents/code/mocha-ical) ----
+    property var events: []
+    property string eventsError: ""
+    property int requestSeq: 0
+    P5Support.DataSource {
+        id: ical
+        engine: "executable"
+        connectedSources: []
+        onNewData: (source, data) => {
+            disconnectSource(source);
+            try {
+                const r = JSON.parse(String(data.stdout || "{}"));
+                if (r.ok || r.events) {
+                    root.events = r.events || [];
+                    root.eventsError = r.stale ? "offline" : "";
+                } else {
+                    root.events = [];
+                    root.eventsError = r.error || "error";
+                }
+            } catch (e) {
+                root.eventsError = "error";
+            }
+        }
+    }
+    function refreshEvents() {
+        requestSeq++;
+        ical.connectSource(root.codeCmd("mocha-ical") + " 14 " + Plasmoid.configuration.maxEvents + " # " + requestSeq);
+    }
+    Component.onCompleted: refreshEvents()
+    // Mocha Tweaks bumps linkVersion after saving a new link: refresh at once
+    readonly property int linkVersion: Plasmoid.configuration.linkVersion
+    onLinkVersionChanged: refreshEvents()
+    readonly property int maxEvents: Plasmoid.configuration.maxEvents
+    onMaxEventsChanged: refreshEvents()
+    Timer { interval: 15 * 60 * 1000; running: true; repeat: true; onTriggered: root.refreshEvents() }
+
+    // "Today 14:00", "Tue 09:30", "Today · all day"
+    function whenText(ev) {
+        const d = new Date(ev.start);
+        const today = new Date(root.now.getFullYear(), root.now.getMonth(), root.now.getDate());
+        const day = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+        const diff = Math.round((day - today) / 86400000);
+        const label = diff <= 0 ? "Today" : diff === 1 ? "Tomorrow" : Qt.formatDate(d, "ddd d");
+        return label + (ev.allDay ? " · all day" : "  " + Qt.formatTime(d, Plasmoid.configuration.use24h ? "HH:mm" : "h:mm ap"));
+    }
+
+    toolTipMainText: Qt.formatDate(now, "dddd d MMMM yyyy")
+    toolTipSubText: Qt.formatTime(now, timeFormat)
+
+    fullRepresentation: Item {
+        id: card
+        // fill the whole desktop slot so the gaps between cards stay even
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        Layout.maximumWidth: Number.POSITIVE_INFINITY
+        Layout.maximumHeight: Number.POSITIVE_INFINITY
+        Layout.preferredWidth: Kirigami.Units.gridUnit * 17
+        Layout.preferredHeight: col.implicitHeight + Kirigami.Units.largeSpacing * 2
+
+        HoverHandler { id: hover }
+        GlassCard { anchors.fill: parent; hovered: hover.hovered }
+
+        ColumnLayout {
+            id: col
+            anchors.fill: parent
+            anchors.margins: Kirigami.Units.largeSpacing
+            spacing: Kirigami.Units.smallSpacing
+            layer.enabled: true
+            layer.effect: MultiEffect {
+                shadowEnabled: true; shadowBlur: 0.8
+                shadowColor: Qt.rgba(0, 0, 0, 0.75); shadowVerticalOffset: 1; shadowHorizontalOffset: 0
+            }
+
+            // one compact line: ‹ November 2026 ›  (click the month for today) ... time
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 0
+                NavButton { glyph: "‹"; onClicked: month.previousView() }
+                QQC2.Label {
+                    text: month.selectedMonth + " " + month.selectedYear
+                    color: pal.accentColor
+                    font.weight: Font.DemiBold
+                    font.pointSize: Kirigami.Theme.smallFont.pointSize + 0.5
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: month.resetToToday() }
+                }
+                NavButton { glyph: "›"; onClicked: month.nextView() }
+                Item { Layout.fillWidth: true }
+                QQC2.Label {
+                    text: Qt.formatTime(root.now, root.timeFormat)
+                    color: root.subtext
+                    font.pointSize: Kirigami.Theme.smallFont.pointSize + 0.5
+                    font.features: { "tnum": 1 }
+                    Layout.rightMargin: Kirigami.Units.smallSpacing
+                }
+            }
+
+            // Plasma's month view never draws day numbers smaller than 1.35x the
+            // normal font, so render it larger and scale it down to fit: smaller
+            // text, same footprint, clicks still land on the right day.
+            Item {
+                id: monthBox
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.minimumHeight: Kirigami.Units.gridUnit * 6
+                readonly property real s: 0.8
+
+                PlasmaCalendar.MonthView {
+                    id: month
+                    width: monthBox.width / monthBox.s
+                    height: monthBox.height / monthBox.s
+                    scale: monthBox.s
+                    transformOrigin: Item.TopLeft
+                    today: root.now
+                    showWeekNumbers: false
+                    // our compact line above replaces Plasma's month title, tabs and arrows
+                    Component.onCompleted: { viewHeader.visible = false; viewHeader.height = 0; }
+                }
+            }
+
+            // ---- upcoming events from Google Calendar ----
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 1
+                color: root.text
+                opacity: 0.10
+                visible: upcoming.visible
+            }
+            ColumnLayout {
+                id: upcoming
+                Layout.fillWidth: true
+                Layout.leftMargin: Kirigami.Units.smallSpacing
+                Layout.rightMargin: Kirigami.Units.smallSpacing
+                spacing: 2
+                visible: root.events.length > 0
+                Repeater {
+                    model: root.events
+                    delegate: RowLayout {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        spacing: Kirigami.Units.smallSpacing
+                        Rectangle {
+                            Layout.preferredWidth: 6; Layout.preferredHeight: 6; radius: 3
+                            color: pal.accentColor
+                        }
+                        QQC2.Label {
+                            text: root.whenText(modelData)
+                            color: root.subtext
+                            font.pointSize: Kirigami.Theme.smallFont.pointSize
+                            font.features: { "tnum": 1 }
+                        }
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            text: modelData.title
+                            color: root.text
+                            font.pointSize: Kirigami.Theme.smallFont.pointSize + 0.5
+                            elide: Text.ElideRight
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    component NavButton: QQC2.AbstractButton {
+        id: nb
+        property string glyph
+        implicitWidth: Kirigami.Units.gridUnit * 1.2
+        implicitHeight: implicitWidth
+        background: Rectangle { radius: width / 2; color: Qt.rgba(1, 1, 1, nb.hovered ? 0.12 : 0) }
+        contentItem: QQC2.Label {
+            text: nb.glyph
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            color: root.text
+            font.pointSize: Kirigami.Theme.defaultFont.pointSize + 1
+        }
+    }
+}

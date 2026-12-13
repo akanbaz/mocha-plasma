@@ -1,0 +1,7 @@
+post_install() {
+    echo ":: Run  mocha-plasma  (as your normal user) to choose which widgets and styles to install."
+    echo ":: Recolour them all at once with:  mocha-plasma theme <frappe|macchiato|mocha> <accent>"
+}
+post_upgrade() {
+    echo ":: Run  mocha-plasma update  to update the widgets and styles you installed."
+}

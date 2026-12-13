@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "akanbaz"
+            }
+        ],
+        "Category": "Environment and Weather",
+        "Description": "Glass weather card with a short forecast (Plasma weather sources)",
+        "Icon": "weather-few-clouds",
+        "Id": "io.github.akanbaz.mocha.weather",
+        "License": "GPL-2.0-or-later",
+        "Name": "Mocha Weather",
+        "Version": "0.1.0",
+        "Website": "https://github.com/akanbaz/mocha-plasma",
+        "BugReportUrl": "https://github.com/akanbaz/mocha-plasma/issues"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

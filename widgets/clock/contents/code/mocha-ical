@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""mocha-ical: upcoming events from iCal feeds (Google Calendar, Nextcloud, Outlook …).
+
+Sources (merged, each tagged with its calendar name and colour):
+  ~/.config/mocha-calendar/ical-url      private secret links, one per line
+                                         (chmod 600, never part of the backup repo)
+  ~/.config/mocha-calendar/public-feeds  public calendars, one per line:
+                                         Name|#colour|https://...ics   (safe to back up)
+
+Prints JSON for the Mocha widgets:
+  {"ok": true, "events": [{"start", "end", "allDay", "title", "location",
+                           "cal", "color"}], "private": true, "fetched": "..."}
+  {"ok": false, "error": "no-link" | "..."}
+
+Usage: mocha-ical [days=14] [max=12]
+Downloaded feeds are cached for 10 minutes in ~/.cache/mocha-calendar (mode 700),
+so several widgets share one download. A feed that can't be downloaded falls back
+to its last copy and the result is marked "stale".
+"""
+import datetime as dt
+import hashlib
+import json
+import os
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+HOME = Path.home()
+CONF = HOME / ".config/mocha-calendar"
+PRIVATE_FILE = CONF / "ical-url"
+PUBLIC_FILE = CONF / "public-feeds"
+CACHE = HOME / ".cache/mocha-calendar"
+FRESH_SECONDS = 600
+PRIVATE_COLOR = "#cba6f7"   # Mocha mauve; overridden by the accent in the widgets
+
+
+def out(obj):
+    print(json.dumps(obj, ensure_ascii=False))
+    sys.exit(0)
+
+
+def read_lines(path):
+    if not path.exists():
+        return []
+    return [l.strip() for l in path.read_text().splitlines() if l.strip() and not l.startswith("#")]
+
+
+def sources():
+    srcs = []
+    for i, url in enumerate(read_lines(PRIVATE_FILE)):
+        if url.startswith("webcal://"):
+            url = "https://" + url[len("webcal://"):]
+        srcs.append({"name": "Calendar" if i == 0 else f"Calendar {i + 1}",
+                     "color": "", "url": url, "private": True})
+    for line in read_lines(PUBLIC_FILE):
+        parts = line.split("|", 2)
+        if len(parts) == 3:
+            srcs.append({"name": parts[0], "color": parts[1], "url": parts[2], "private": False})
+    return srcs
+
+
+
+def fetch(url):
+    """Return (bytes or None, stale flag). Uses a shared 10-minute cache."""
+    CACHE.mkdir(parents=True, exist_ok=True)
+    os.chmod(CACHE, 0o700)
+    raw_path = CACHE / ("feed-" + hashlib.sha1(url.encode()).hexdigest()[:16] + ".ics")
+    if raw_path.exists() and time.time() - raw_path.stat().st_mtime < FRESH_SECONDS:
+        return raw_path.read_bytes(), False
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "mocha-calendar/1.0"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            raw = r.read()
+        if b"BEGIN:VCALENDAR" not in raw[:2000]:
+            raise ValueError("not an iCal file")
+        tmp = raw_path.with_suffix(".tmp")
+        tmp.write_bytes(raw)
+        os.chmod(tmp, 0o600)
+        tmp.replace(raw_path)
+        return raw, False
+    except Exception:
+        if raw_path.exists():
+            return raw_path.read_bytes(), True
+        return None, True
+
+
+def main():
+    days = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else 14
+    limit = int(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2].isdigit() else 12
+
+    srcs = sources()
+    snap = None
+    if not srcs and snap is None:
+        out({"ok": False, "error": "no-link"})
+    try:
+        import icalendar
+        import recurring_ical_events
+    except ImportError:
+        out({"ok": False, "error": "missing python-icalendar / python-recurring-ical-events"})
+
+    tz = dt.datetime.now().astimezone().tzinfo
+    now = dt.datetime.now(tz)
+    start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    end = start + dt.timedelta(days=days)
+
+    events, stale, failed = [], False, 0
+    for src in srcs:
+        raw, was_stale = fetch(src["url"])
+        stale = stale or was_stale
+        if raw is None:
+            failed += 1
+            continue
+        try:
+            cal = icalendar.Calendar.from_ical(raw)
+            found = recurring_ical_events.of(cal).between(start, end)
+        except Exception:
+            failed += 1
+            continue
+        for ev in found:
+            s = ev.get("DTSTART").dt
+            e = ev.get("DTEND").dt if ev.get("DTEND") else None
+            all_day = not isinstance(s, dt.datetime)
+            if all_day:
+                s_dt = dt.datetime.combine(s, dt.time.min, tz)
+                e_dt = dt.datetime.combine(e, dt.time.min, tz) if e else s_dt + dt.timedelta(days=1)
+            else:
+                s_dt = s.astimezone(tz) if s.tzinfo else s.replace(tzinfo=tz)
+                e_dt = (e.astimezone(tz) if e.tzinfo else e.replace(tzinfo=tz)) if isinstance(e, dt.datetime) else s_dt
+            if e_dt <= now and not (all_day and s_dt.date() <= now.date() < e_dt.date()):
+                continue  # already finished
+            events.append({
+                "start": s_dt.isoformat(),
+                "end": e_dt.isoformat(),
+                "allDay": all_day,
+                "title": str(ev.get("SUMMARY", "(no title)")),
+                "location": str(ev.get("LOCATION", "")),
+                "cal": src["name"],
+                "color": src["color"],
+            })
+
+
+    if srcs and failed == len(srcs) and snap is None:
+        out({"ok": False, "error": "download failed"})
+    events.sort(key=lambda x: (x["start"], not x["allDay"]))
+    out({"ok": True, "events": events[:limit], "stale": stale,
+         "private": any(s["private"] for s in srcs),
+         "fetched": now.isoformat(timespec="minutes")})
+
+
+if __name__ == "__main__":
+    main()

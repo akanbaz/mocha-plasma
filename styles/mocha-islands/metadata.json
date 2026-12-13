@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "Plasma/Theme",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "akanbaz"
+            }
+        ],
+        "Category": "Plasma Theme",
+        "Description": "Graphite capsule panels with a fine rim, for the Mocha Islands panel theme",
+        "EnabledByDefault": true,
+        "Id": "mocha-islands",
+        "License": "GPL-2.0-or-later",
+        "Name": "Mocha Islands",
+        "Version": "0.1.0",
+        "Website": "https://github.com/akanbaz/mocha-plasma"
+    },
+    "X-Plasma-API": "5.0",
+    "FallbackTheme": "default"
+}

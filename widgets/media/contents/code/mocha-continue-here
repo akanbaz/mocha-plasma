@@ -1,0 +1,249 @@
+#!/usr/bin/env python3
+"""mocha-continue-here: continue the song playing on the phone, on this laptop.
+
+Reads the phone's player over KDE Connect (MPRIS: title, artist, position), pauses the
+phone, finds the song on YouTube and opens it in the default browser at the same second.
+
+  - If the phone is playing YouTube itself, a matching KDE Connect notification may carry
+    the exact video id; that is used first.
+  - Otherwise YouTube's own search is used (first result for "title artist").
+
+Usage: mocha-continue-here [mpris bus name]   (default: the phone player that's playing,
+       else any phone player)
+       MOCHA_CONTINUE_DRY=1 prints the URL instead of pausing and opening.
+Prints one line for the widget: "OK <what>" or "ERR <why>".
+"""
+import json
+import shlex
+from pathlib import Path
+import os
+import re
+import subprocess
+import sys
+import time
+import urllib.parse
+import urllib.request
+
+import dbus
+
+DRY = os.environ.get("MOCHA_CONTINUE_DRY") == "1"
+# Phone apps whose playback is a real song or YouTube video. The same list is used by the
+# Mocha Media and Mocha Now Playing widgets to decide when to show "Play here".
+MUSIC_APPS = re.compile(
+    r"spotify|youtube|yt ?music|morphe|revanced|vanced|newpipe|apple music|amazon music|"
+    r"jiosaavn|saavn|gaana|wynk|hungama|soundcloud|deezer|tidal|qobuz|pandora|napster|"
+    r"anghami|audiomack|resso|poweramp|musicolet|vlc|music|podcast|pocket ?casts|audible", re.I)
+MPRIS = "org.mpris.MediaPlayer2"
+PLAYER = "org.mpris.MediaPlayer2.Player"
+PROPS = "org.freedesktop.DBus.Properties"
+KDEC = "org.kde.kdeconnect"
+
+
+def say(kind, msg):
+    print(f"{kind} {msg}", flush=True)
+    if kind == "ERR" and not DRY:   # the widget has no room for errors: tell the user here
+        subprocess.run(["notify-send", "-a", "Mocha Media", "-i", "smartphone", "-t", "6000",
+                        "Couldn't continue on the laptop", msg], capture_output=True)
+    sys.exit(0 if kind == "OK" else 1)
+
+
+def phone_players(bus):
+    return [n for n in bus.list_names() if str(n).startswith(MPRIS + ".kdeconnect")]
+
+
+def pick_player(bus, wanted):
+    names = phone_players(bus)
+    if wanted:
+        return wanted if wanted in names else None
+    playing = []
+    for n in names:
+        try:
+            st = bus.get_object(n, "/org/mpris/MediaPlayer2").Get(PLAYER, "PlaybackStatus", dbus_interface=PROPS)
+            if str(st) == "Playing":
+                playing.append(n)
+        except dbus.DBusException:
+            pass
+    return (playing or names or [None])[0]
+
+
+def clean_title(t):
+    t = re.sub(r'\s*[\(\[]?\s*(from|feat\.?|ft\.?)\s+["“][^"”]*["”]\s*[\)\]]?', "", t, flags=re.I)
+    t = re.sub(r"\s+-\s+from\s+.*$", "", t, flags=re.I)
+    t = re.sub(r"\s*\((official|lyric|video|audio)[^)]*\)", "", t, flags=re.I)
+    return t.strip(" -")
+
+
+def first_artist(a):
+    if isinstance(a, (list, tuple, dbus.Array)):
+        a = a[0] if a else ""
+    return re.split(r",|&| feat\.? | ft\.? ", str(a))[0].strip()
+
+
+def video_from_notifications(bus, title):
+    """YouTube-type phone notifications carry the video id as their tag."""
+    try:
+        daemon = bus.get_object(KDEC, "/modules/kdeconnect")
+        for dev in daemon.devices(True, True, dbus_interface="org.kde.kdeconnect.daemon"):
+            base = f"/modules/kdeconnect/devices/{dev}/notifications"
+            ids = bus.get_object(KDEC, base).activeNotifications(dbus_interface="org.kde.kdeconnect.device.notifications")
+            for nid in ids:
+                p = bus.get_object(KDEC, f"{base}/{nid}").GetAll(
+                    "org.kde.kdeconnect.device.notifications.notification", dbus_interface=PROPS)
+                parts = str(p.get("internalId", "")).split("|")
+                if len(parts) > 3 and "youtube" in parts[1] and re.fullmatch(r"[A-Za-z0-9_-]{11}", parts[3]):
+                    if title.lower()[:20] in (str(p.get("title", "")) + " " + str(p.get("text", ""))).lower():
+                        return parts[3]
+    except dbus.DBusException:
+        pass
+    return None
+
+
+def youtube_search(query):
+    url = "https://www.youtube.com/results?" + urllib.parse.urlencode({"search_query": query})
+    req = urllib.request.Request(url, headers={
+        "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140 Safari/537.36",
+        "Accept-Language": "en-GB,en;q=0.8",
+        "Cookie": "SOCS=CAI; CONSENT=YES+",   # skip the cookie-consent interstitial
+    })
+    with urllib.request.urlopen(req, timeout=15) as r:
+        html = r.read().decode("utf-8", "ignore")
+    # first organic result in ytInitialData
+    m = re.search(r'"videoRenderer":\{"videoId":"([A-Za-z0-9_-]{11})"', html)
+    return m.group(1) if m else None
+
+
+def main():
+    bus = dbus.SessionBus()
+    name = pick_player(bus, sys.argv[1] if len(sys.argv) > 1 else None)
+    if not name:
+        say("ERR", "nothing is playing on the phone")
+    obj = bus.get_object(name, "/org/mpris/MediaPlayer2")
+    meta = obj.Get(PLAYER, "Metadata", dbus_interface=PROPS)
+    try:
+        identity = str(obj.Get(MPRIS, "Identity", dbus_interface=PROPS))
+    except dbus.DBusException:
+        identity = ""
+    app = re.sub(r" - [^-]*$", "", identity)          # "Spotify - Galaxy S25 Ultra" -> "Spotify"
+    if not MUSIC_APPS.search(app):
+        # X, Instagram, browsers...: the phone sends post text, not a song, and no link
+        say("ERR", f"{app or 'This app'} isn't a music or YouTube app, so there's no song to continue")
+    title = str(meta.get("xesam:title", "")).strip()
+    if not title:
+        say("ERR", "the phone isn't reporting a song title")
+    artist = first_artist(meta.get("xesam:artist", ""))
+    try:
+        pos_s = int(obj.Get(PLAYER, "Position", dbus_interface=PROPS)) // 1_000_000
+    except dbus.DBusException:
+        pos_s = 0
+
+    vid = None
+    on_youtube = "youtube" in identity.lower() or "morphe" in identity.lower()
+    if on_youtube:
+        vid = video_from_notifications(bus, title)
+    query = f"{clean_title(title)} {artist}".strip()
+    if not on_youtube:
+        # music apps (Spotify...) play the studio track: the official audio upload ("- Topic"
+        # channel) matches it second for second, unlike film or music videos
+        query += " audio"
+    if not vid:
+        try:
+            vid = youtube_search(query)
+        except Exception as e:
+            say("ERR", f"couldn't search YouTube ({type(e).__name__})")
+    if not vid:
+        say("ERR", f"no YouTube match for “{query}”")
+
+    url = f"https://www.youtube.com/watch?v={vid}" + (f"&t={pos_s}s" if pos_s > 3 else "")
+    if DRY:
+        say("OK", f"{identity}: “{query}” at {pos_s // 60}:{pos_s % 60:02d} -> {url}")
+    try:
+        obj.Pause(dbus_interface=PLAYER)
+    except dbus.DBusException:
+        pass   # still open it here
+    if not play_in_youtube_app(url, vid):
+        subprocess.Popen(["xdg-open", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    say("OK", f"continuing “{clean_title(title)}” here from {pos_s // 60}:{pos_s % 60:02d}")
+
+
+def youtube_app():
+    """The installed YouTube web app (Brave PWA): its launch command and window class."""
+    for f in sorted((Path.home() / ".local/share/applications").glob("brave*-Default.desktop")):
+        text = f.read_text(errors="ignore")
+        name = re.search(r"^Name=(.*)$", text, re.M)
+        if not name or name.group(1).strip().lower() != "youtube":
+            continue
+        exe = re.search(r"^Exec=(.*)$", text, re.M)
+        if exe:
+            args = shlex.split(exe.group(1))
+            args = [a for a in args if not a.startswith("%")]
+            return args, f.stem          # window class = desktop file name on Wayland
+    return None, None
+
+
+def kwin_run(name, js):
+    """Run a one-off KWin script."""
+    script = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / f"{name}.js"
+    script.write_text(js)
+    kw = ["qdbus6", "org.kde.KWin", "/Scripting"]
+    subprocess.run(kw + ["org.kde.kwin.Scripting.unloadScript", name], capture_output=True)
+    sid = subprocess.run(kw + ["org.kde.kwin.Scripting.loadScript", str(script), name],
+                         capture_output=True, text=True).stdout.strip()
+    if sid.isdigit():
+        subprocess.run(["qdbus6", "org.kde.KWin", f"/Scripting/Script{sid}", "org.kde.kwin.Script.run"],
+                       capture_output=True)
+        time.sleep(0.3)
+        subprocess.run(kw + ["org.kde.kwin.Scripting.unloadScript", name], capture_output=True)
+
+
+def browser_playing(vid):
+    """True once a browser media player reports this video playing."""
+    try:
+        bus = dbus.SessionBus()
+        for n in bus.list_names():
+            n = str(n)
+            if not n.startswith(MPRIS + ".") or "kdeconnect" in n:
+                continue
+            o = bus.get_object(n, "/org/mpris/MediaPlayer2")
+            if str(o.Get(PLAYER, "PlaybackStatus", dbus_interface=PROPS)) != "Playing":
+                continue
+            meta = o.Get(PLAYER, "Metadata", dbus_interface=PROPS)
+            if vid in str(meta.get("xesam:url", "")) or "brave" in n or "browser" in n:
+                return True
+    except dbus.DBusException:
+        pass
+    return False
+
+
+def play_in_youtube_app(url, vid=""):
+    """Play the URL in the YouTube web app, then tuck the window away.
+
+    Brave won't START a video in a window that has never been on screen (a minimised
+    launch left it paused at 0:00, and play commands were ignored), but keeps playing one
+    that is minimised after it started. So: close the YouTube windows earlier runs left
+    minimised, open the app normally, wait until the video plays, then minimise it.
+    """
+    args, wclass = youtube_app()
+    if not args:
+        return False
+    cls = json.dumps(wclass)
+    kwin_run("mocha-continue-tidy",
+             f"workspace.windowList().forEach(function (w) {{ if (String(w.resourceClass) === {cls} && w.minimized) w.closeWindow(); }});")
+    time.sleep(0.8)
+    subprocess.Popen(args + [f"--app-launch-url-for-shortcuts-menu-item={url}"],
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    for _ in range(40):            # up to 20 s for the video to start
+        time.sleep(0.5)
+        if browser_playing(vid):
+            time.sleep(1.0)
+            kwin_run("mocha-continue-hide",
+                     f"workspace.windowList().forEach(function (w) {{ if (String(w.resourceClass) === {cls} && !w.minimized) w.minimized = true; }});")
+            return True
+    # didn't start: leave the window on screen so the user can press play there
+    subprocess.run(["notify-send", "-a", "Mocha Media", "-i", "smartphone", "-t", "6000",
+                    "Opened in the YouTube app", "The video didn't start by itself; press play there."],
+                   capture_output=True)
+    return True
+
+
+if __name__ == "__main__":
+    main()

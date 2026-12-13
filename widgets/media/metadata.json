@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "akanbaz"
+            }
+        ],
+        "Category": "Multimedia",
+        "Description": "Compact now-playing pill with controls; hides itself when nothing is playing",
+        "Icon": "media-playback-start",
+        "Id": "io.github.akanbaz.mocha.media",
+        "License": "GPL-2.0-or-later",
+        "Name": "Mocha Media",
+        "Version": "0.1.0",
+        "Website": "https://github.com/akanbaz/mocha-plasma",
+        "BugReportUrl": "https://github.com/akanbaz/mocha-plasma/issues"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

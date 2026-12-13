@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "akanbaz"
+            }
+        ],
+        "Category": "Power Management",
+        "Description": "Power button: opens KDE's Leave screen (shut down, restart, log out, sleep)",
+        "Icon": "system-shutdown",
+        "Id": "io.github.akanbaz.mocha.power",
+        "License": "GPL-2.0-or-later",
+        "Name": "Mocha Power",
+        "Version": "0.1.0",
+        "Website": "https://github.com/akanbaz/mocha-plasma",
+        "BugReportUrl": "https://github.com/akanbaz/mocha-plasma/issues"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

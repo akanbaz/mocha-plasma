@@ -1,0 +1,22 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "akanbaz"
+            }
+        ],
+        "Category": "Utilities",
+        "Description": "Centered clipboard history; click to paste into the app you were using",
+        "Icon": "edit-paste",
+        "Id": "io.github.akanbaz.mocha.clip",
+        "License": "GPL-2.0-or-later",
+        "Name": "Mocha Clipboard",
+        "Version": "0.1.0",
+        "Website": "https://github.com/akanbaz/mocha-plasma",
+        "BugReportUrl": "https://github.com/akanbaz/mocha-plasma/issues"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-NotificationArea": "true",
+    "X-Plasma-NotificationAreaCategory": "SystemServices"
+}

@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "akanbaz"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "VPN pill: shows which country your VPN exits in; click to switch or disconnect",
+        "Icon": "network-vpn",
+        "Id": "io.github.akanbaz.mocha.vpn",
+        "License": "GPL-2.0-or-later",
+        "Name": "Mocha VPN",
+        "Version": "0.1.0",
+        "Website": "https://github.com/akanbaz/mocha-plasma",
+        "BugReportUrl": "https://github.com/akanbaz/mocha-plasma/issues"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

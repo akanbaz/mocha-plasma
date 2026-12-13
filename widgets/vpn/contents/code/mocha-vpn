@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""mocha-vpn: VPN status and switching for the Mocha VPN pill.
+
+  mocha-vpn status        JSON: {"state": "on"|"connecting"|"off", "name", "country", "countryName", "ip"}
+  mocha-vpn list          JSON list of saved VPN / WireGuard connections: [{"name", "active"}]
+  mocha-vpn up NAME       connect NAME (disconnecting any other VPN first)
+  mocha-vpn down          disconnect every active VPN
+
+VPNs are NetworkManager connections of type wireguard or vpn (Surfshark etc.). The country
+is where traffic really exits, from Cloudflare's trace endpoint (one tiny request when the
+connection changes, then every 10 minutes), cached in $XDG_RUNTIME_DIR. If that check
+fails, the country is guessed from the connection's name ("Surfshark UK" -> GB).
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+CACHE = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "mocha-vpn.json"
+VPN_TYPES = {"wireguard", "vpn"}
+TTL = 600
+
+NAMES = {
+    "uk": "GB", "united kingdom": "GB", "britain": "GB", "england": "GB", "london": "GB",
+    "us": "US", "usa": "US", "united states": "US", "america": "US",
+    "ireland": "IE", "india": "IN", "germany": "DE", "france": "FR", "netherlands": "NL",
+    "canada": "CA", "australia": "AU", "japan": "JP", "singapore": "SG", "spain": "ES",
+    "italy": "IT", "sweden": "SE", "switzerland": "CH", "uae": "AE", "dubai": "AE",
+}
+COUNTRY = {
+    "GB": "United Kingdom", "US": "United States", "IE": "Ireland", "IN": "India", "DE": "Germany",
+    "FR": "France", "NL": "Netherlands", "CA": "Canada", "AU": "Australia", "JP": "Japan",
+    "SG": "Singapore", "ES": "Spain", "IT": "Italy", "SE": "Sweden", "CH": "Switzerland",
+    "AE": "United Arab Emirates",
+}
+
+
+def nm(*args):
+    return subprocess.run(["nmcli", "-t", *args], capture_output=True, text=True).stdout
+
+
+def split(line):
+    # nmcli -t escapes ':' inside fields as '\:'
+    return [p.replace("\\:", ":") for p in re.split(r"(?<!\\):", line)]
+
+
+def saved_vpns():
+    out = []
+    for line in nm("-f", "NAME,TYPE", "connection", "show").splitlines():
+        f = split(line)
+        if len(f) >= 2 and f[1] in VPN_TYPES:
+            out.append(f[0])
+    return out
+
+
+def active_vpns():
+    act = []
+    for line in nm("-f", "NAME,TYPE,STATE", "connection", "show", "--active").splitlines():
+        f = split(line)
+        if len(f) >= 3 and f[1] in VPN_TYPES:
+            act.append((f[0], f[2]))
+    return act
+
+
+def guess_country(name):
+    low = name.lower()
+    for key in sorted(NAMES, key=len, reverse=True):
+        if re.search(rf"\b{re.escape(key)}\b", low):
+            return NAMES[key]
+    return ""
+
+
+def exit_location():
+    req = urllib.request.Request("https://www.cloudflare.com/cdn-cgi/trace",
+                                 headers={"User-Agent": "mocha-vpn/1.0"})
+    with urllib.request.urlopen(req, timeout=6) as r:
+        kv = dict(l.split("=", 1) for l in r.read().decode().splitlines() if "=" in l)
+    return kv.get("loc", ""), kv.get("ip", "")
+
+
+def status():
+    act = active_vpns()
+    if not act:
+        CACHE.unlink(missing_ok=True)
+        return {"state": "off"}
+    name, st = act[0]
+    if st != "activated":
+        return {"state": "connecting", "name": name, "country": guess_country(name)}
+    try:
+        cache = json.loads(CACHE.read_text())
+    except (OSError, ValueError):
+        cache = {}
+    if cache.get("name") != name or time.time() - cache.get("at", 0) > TTL:
+        try:
+            loc, ip = exit_location()
+        except Exception:
+            loc, ip = "", ""
+        cache = {"name": name, "at": time.time(), "country": loc or guess_country(name), "ip": ip,
+                 "checked": bool(loc)}
+        CACHE.write_text(json.dumps(cache))
+    cc = cache.get("country", "")
+    # The country the connection is named after ("Surfshark India" -> IN). VPN providers'
+    # "virtual locations" exit elsewhere (Surfshark India exits in London), so it can differ
+    # from where the traffic really comes out, which is what websites see.
+    named = guess_country(name)
+    return {"state": "on", "name": name, "country": cc, "countryName": COUNTRY.get(cc, cc),
+            "named": named, "namedName": COUNTRY.get(named, named),
+            "virtual": bool(named and cc and named != cc),
+            "ip": cache.get("ip", ""), "checked": cache.get("checked", False)}
+
+
+PING_CACHE = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "mocha-vpn-ping.json"
+
+
+def endpoint(name):
+    """The WireGuard server's host for a saved connection (e.g. uk-lon.prod.surfshark.com)."""
+    out = subprocess.run(["nmcli", "-g", "wireguard.peers", "connection", "show", "id", name],
+                         capture_output=True, text=True).stdout
+    m = re.search(r"endpoint=(\S+)", out.replace("\\", ""))
+    return re.sub(r":\d+$", "", m.group(1)).strip("[]") if m else ""
+
+
+def ping(host):
+    if not host:
+        return None
+    out = subprocess.run(["ping", "-c", "2", "-i", "0.2", "-W", "1", "-q", host],
+                         capture_output=True, text=True).stdout
+    m = re.search(r"= [\d.]+/([\d.]+)/", out)
+    return round(float(m.group(1))) if m else None
+
+
+def latencies(names):
+    """Round-trip time to each server in ms, measured in parallel, cached for a minute."""
+    try:
+        cache = json.loads(PING_CACHE.read_text())
+        if time.time() - cache.get("at", 0) < 60 and set(cache.get("ms", {})) == set(names):
+            return cache["ms"]
+    except (OSError, ValueError):
+        pass
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        ms = dict(zip(names, pool.map(lambda n: ping(endpoint(n)), names)))
+    PING_CACHE.write_text(json.dumps({"at": time.time(), "ms": ms}))
+    return ms
+
+
+def main():
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "status"
+    if cmd == "status":
+        print(json.dumps(status()))
+    elif cmd == "list":
+        act = dict(active_vpns())
+        names = saved_vpns()
+        pings = latencies(names)
+        print(json.dumps([{"name": n, "active": n in act, "connecting": act.get(n, "activated") != "activated",
+                           "country": guess_country(n), "ms": pings.get(n)} for n in names]))
+    elif cmd == "up" and len(sys.argv) > 2:
+        target = sys.argv[2]
+        for n, _ in active_vpns():
+            if n != target:
+                subprocess.run(["nmcli", "connection", "down", "id", n], capture_output=True)
+        CACHE.unlink(missing_ok=True)
+        r = subprocess.run(["nmcli", "connection", "up", "id", target], capture_output=True, text=True)
+        print(json.dumps({"ok": r.returncode == 0, "error": r.stderr.strip()[-200:]}))
+    elif cmd == "down":
+        for n, _ in active_vpns():
+            subprocess.run(["nmcli", "connection", "down", "id", n], capture_output=True)
+        CACHE.unlink(missing_ok=True)
+        print(json.dumps({"ok": True}))
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main()

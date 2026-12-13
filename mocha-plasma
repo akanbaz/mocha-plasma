@@ -1,0 +1,145 @@
+#!/usr/bin/env bash
+# mocha-plasma: pick which Mocha widgets and panel styles to install, and recolour them.
+#
+#   mocha-plasma                       choose in a checklist (KDE dialog, or the terminal)
+#   mocha-plasma install clock vpn …   install just these (names from "mocha-plasma list")
+#   mocha-plasma install all
+#   mocha-plasma remove vpn …          uninstall these ("remove all" for everything)
+#   mocha-plasma update                update the ones you have installed (after upgrading)
+#   mocha-plasma list                  what's available and what's installed
+#   mocha-plasma theme macchiato blue  recolour every Mocha widget already on your desktop/panels
+#
+# Installs into your home folder (~/.local/share/plasma), no root needed. Installing a widget
+# only makes it available: add it from "Add Widgets…" where you want it.
+set -euo pipefail
+
+here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+# from a git checkout: build first; from a package: data lives in /usr/share/mocha-plasma
+if [ -f "$here/tools/build.py" ]; then
+    root="$here"
+    python3 "$root/tools/build.py" >/dev/null
+else
+    root="${MOCHA_PLASMA_DATA:-/usr/share/mocha-plasma}"
+fi
+dist="$root/dist"
+styles="$root/styles"
+prefix="io.github.akanbaz.mocha"
+user_widgets="$HOME/.local/share/plasma/plasmoids"
+user_styles="$HOME/.local/share/plasma/desktoptheme"
+
+FLAVOURS="frappe macchiato mocha"
+ACCENTS="rosewater flamingo pink mauve red maroon peach yellow green teal sky sapphire blue lavender"
+
+# ---------------------------------------------------------------- what's available
+widget_names() { for f in "$dist"/"$prefix".*.plasmoid; do [ -e "$f" ] || continue; b=${f##*/"$prefix".}; echo "${b%%-*}"; done; }
+style_names()  { for d in "$styles"/*/; do [ -e "$d" ] || continue; b=${d%/}; echo "${b##*/}"; done; }
+widget_file()  { ls "$dist/$prefix.$1"-*.plasmoid 2>/dev/null | tail -1; }
+widget_title() { python3 -c 'import json,sys,zipfile; m=json.loads(zipfile.ZipFile(sys.argv[1]).read("metadata.json")); k=m["KPlugin"]; print(k["Name"]+" — "+k["Description"])' "$(widget_file "$1")"; }
+style_title()  { python3 -c 'import json,sys; k=json.load(open(sys.argv[1]))["KPlugin"]; print(k["Name"]+" (panel style) — "+k["Description"])' "$styles/$1/metadata.json"; }
+is_installed() {
+    case "$1" in
+        mocha-*) [ -d "$user_styles/$1" ] || [ -d "/usr/share/plasma/desktoptheme/$1" ] ;;
+        *) [ -d "$user_widgets/$prefix.$1" ] || [ -d "/usr/share/plasma/plasmoids/$prefix.$1" ] ;;
+    esac
+}
+all_names() { widget_names; style_names; }
+
+# ---------------------------------------------------------------- install / remove
+install_one() {
+    case "$1" in
+        mocha-*)
+            [ -d "$styles/$1" ] || { echo "unknown style: $1" >&2; return 1; }
+            mkdir -p "$user_styles"; rm -rf "${user_styles:?}/$1"; cp -r "$styles/$1" "$user_styles/$1"
+            echo "installed style $1 (System Settings → Colours & Themes → Plasma Style)" ;;
+        *)
+            f=$(widget_file "$1"); [ -n "$f" ] || { echo "unknown widget: $1" >&2; return 1; }
+            if [ -d "$user_widgets/$prefix.$1" ]; then
+                kpackagetool6 -t Plasma/Applet -u "$f" >/dev/null
+                echo "updated widget $1"
+            else
+                kpackagetool6 -t Plasma/Applet -i "$f" >/dev/null
+                echo "installed widget $1 (right-click the desktop or a panel → Add Widgets…)"
+            fi ;;
+    esac
+}
+remove_one() {
+    case "$1" in
+        mocha-*) rm -rf "${user_styles:?}/$1" && echo "removed style $1" ;;
+        *) if [ -d "$user_widgets/$prefix.$1" ]; then
+               kpackagetool6 -t Plasma/Applet -r "$prefix.$1" >/dev/null && echo "removed widget $1"
+           else
+               echo "$1 isn't installed in your home folder (a system package may provide it)"
+           fi ;;
+    esac
+}
+expand() { if [ "${1:-}" = all ]; then all_names; else printf '%s\n' "$@"; fi; }
+
+# ---------------------------------------------------------------- the checklist
+pick() {
+    local args=() chosen name
+    if command -v kdialog >/dev/null && [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]; then
+        for name in $(all_names); do
+            title=$( [[ $name == mocha-* ]] && style_title "$name" || widget_title "$name" )
+            args+=("$name" "$title" "$(is_installed "$name" && echo on || echo off)")
+        done
+        chosen=$(kdialog --title "Mocha for Plasma" --geometry 760x520 \
+                 --checklist "Tick what you want installed. Unticking something installed removes it." "${args[@]}") || exit 0
+        chosen=$(echo "$chosen" | tr -d '"')
+    else
+        echo "Mocha for Plasma: type the numbers you want installed (space-separated), Enter to finish."
+        local i=0 names=()
+        for name in $(all_names); do
+            i=$((i + 1)); names+=("$name")
+            title=$( [[ $name == mocha-* ]] && style_title "$name" || widget_title "$name" )
+            printf '%3d  [%s] %s\n' "$i" "$(is_installed "$name" && echo x || echo ' ')" "$title"
+        done
+        read -r -p "> " nums
+        chosen=""
+        for n in $nums; do [ "$n" -ge 1 ] 2>/dev/null && [ "$n" -le "$i" ] && chosen+=" ${names[$((n - 1))]}"; done
+    fi
+    for name in $(all_names); do
+        if [[ " $chosen " == *" $name "* ]]; then
+            is_installed "$name" && [[ $name == mocha-* ]] || install_one "$name"
+        elif is_installed "$name"; then
+            remove_one "$name"
+        fi
+    done
+}
+
+# ---------------------------------------------------------------- recolour
+theme() {
+    local flavour="${1:-}" accent="${2:-}"
+    [[ " $FLAVOURS " == *" $flavour "* ]] || { echo "flavour: one of $FLAVOURS" >&2; exit 1; }
+    [[ " $ACCENTS " == *" $accent "* ]] || { echo "accent: one of $ACCENTS" >&2; exit 1; }
+    qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "
+        var n = 0;
+        desktops().concat(panels()).forEach(function (c) {
+            c.widgets().forEach(function (w) {
+                if (w.type.indexOf('$prefix.') !== 0) return;
+                w.currentConfigGroup = ['General'];
+                w.writeConfig('flavour', '$flavour');
+                w.writeConfig('accent', '$accent');
+                n++;
+            });
+        });
+        print(n + ' widget(s) set to $flavour / $accent');"
+    echo
+}
+
+case "${1:-pick}" in
+    pick) pick ;;
+    install) shift; [ $# -gt 0 ] || { echo "install what? see: mocha-plasma list" >&2; exit 1; }
+             for n in $(expand "$@"); do install_one "$n"; done ;;
+    update) for n in $(all_names); do
+                if [[ $n == mocha-* ]]; then [ -d "$user_styles/$n" ] && install_one "$n"
+                else [ -d "$user_widgets/$prefix.$n" ] && install_one "$n"; fi
+            done; true ;;
+    remove|uninstall) shift; for n in $(expand "$@"); do remove_one "$n"; done ;;
+    list) for n in $(all_names); do
+              printf '%-14s %-3s %s\n' "$n" "$(is_installed "$n" && echo '✓' || echo '')" \
+                     "$( [[ $n == mocha-* ]] && style_title "$n" || widget_title "$n" )"
+          done ;;
+    theme) shift; theme "$@" ;;
+    -h|--help|help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//' ;;
+    *) echo "unknown command: $1 (try: mocha-plasma help)" >&2; exit 1 ;;
+esac

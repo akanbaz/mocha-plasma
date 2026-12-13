@@ -1,0 +1,156 @@
+/*
+    Mocha Stats: CPU / RAM / GPU / network pills for the panel.
+    Values use JetBrainsMono Nerd Font and fixed-width padding, so the
+    pills never change width as the numbers change.
+*/
+import QtQuick
+import QtQuick.Layouts
+import org.kde.plasma.plasmoid
+import org.kde.plasma.core as PlasmaCore
+import org.kde.plasma.plasma5support as P5Support
+import org.kde.kirigami as Kirigami
+import org.kde.ksysguard.sensors as Sensors
+
+PlasmoidItem {
+    id: root
+
+    // Catppuccin colours: flavour and accent come from the widget\'s Appearance settings
+    Palette {
+        id: pal
+        flavour: Plasmoid.configuration.flavour
+        accent: Plasmoid.configuration.accent
+    }
+
+    // Catppuccin Mocha
+    readonly property color mauve: pal.mauve
+    readonly property color blue: pal.blue
+    readonly property color teal: pal.teal
+    readonly property color subtext: pal.subtext0
+    readonly property color text: pal.text
+    readonly property string mono: "JetBrainsMono Nerd Font"
+
+    preferredRepresentation: fullRepresentation
+    Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
+
+    Sensors.Sensor { id: cpu;     sensorId: "cpu/all/usage";               updateRateLimit: Plasmoid.configuration.interval }
+    Sensors.Sensor { id: cpuTemp; sensorId: "cpu/all/averageTemperature";  updateRateLimit: 3000 }
+    Sensors.Sensor { id: ram;     sensorId: "memory/physical/usedPercent"; updateRateLimit: Plasmoid.configuration.interval }
+    Sensors.Sensor { id: ramUsed; sensorId: "memory/physical/used";        updateRateLimit: 3000 }
+    Sensors.Sensor { id: ramTot;  sensorId: "memory/physical/total";       updateRateLimit: 10000 }
+    Sensors.Sensor { id: gpu;     sensorId: "gpu/gpu0/usage";              updateRateLimit: Plasmoid.configuration.interval }
+    Sensors.Sensor { id: gpuName; sensorId: "gpu/gpu0/name";               updateRateLimit: 60000 }
+    Sensors.Sensor { id: down;    sensorId: "network/all/download";        updateRateLimit: Plasmoid.configuration.interval }
+    Sensors.Sensor { id: up;      sensorId: "network/all/upload";          updateRateLimit: Plasmoid.configuration.interval }
+
+    function num(v) {
+        const n = Number(v);
+        return isFinite(n) ? n : NaN;
+    }
+    // "  7%", " 42%", "100%"
+    function pct(v) {
+        const n = num(v);
+        return isNaN(n) ? " --%" : (Math.round(n) + "%").padStart(4, " ");
+    }
+    // bytes/s -> fixed 4-char width: "  0B", "512K", "1.2M", " 85M"
+    function rate(v) {
+        let n = num(v);
+        if (isNaN(n) || n < 0) {
+            return "  --";
+        }
+        const units = ["B", "K", "M", "G"];
+        let i = 0;
+        while (n >= 1000 && i < units.length - 1) {
+            n /= 1024;
+            i++;
+        }
+        const s = (i > 0 && n < 9.95) ? n.toFixed(1) : Math.round(n).toString();
+        return (s + units[i]).padStart(4, " ");
+    }
+
+    toolTipMainText: "System"
+    toolTipSubText: [
+        "CPU  " + cpu.formattedValue + (cpuTemp.formattedValue ? "  ·  " + cpuTemp.formattedValue : ""),
+        "RAM  " + ramUsed.formattedValue + " / " + ramTot.formattedValue,
+        "GPU  " + gpu.formattedValue + (gpuName.value ? "  ·  " + gpuName.value : ""),
+        "Net  ↓ " + down.formattedValue + "   ↑ " + up.formattedValue,
+        "",
+        "Click to open System Monitor"
+    ].join("\n")
+
+    P5Support.DataSource {
+        id: runner
+        engine: "executable"
+        connectedSources: []
+        onNewData: (source, data) => disconnectSource(source)
+    }
+
+    fullRepresentation: MouseArea {
+        id: area
+        Layout.preferredWidth: pills.implicitWidth
+        Layout.minimumWidth: pills.implicitWidth
+        Layout.fillHeight: true
+        hoverEnabled: true
+        onClicked: runner.connectSource("plasma-systemmonitor # " + Date.now())
+
+        RowLayout {
+            id: pills
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Kirigami.Units.smallSpacing
+
+            Pill { glyph: "";     accent: root.mauve;   value: root.pct(cpu.value); visible: Plasmoid.configuration.showCpu }
+            Pill { glyph: "\u{f035b}";  accent: root.blue;    value: root.pct(ram.value); visible: Plasmoid.configuration.showRam }
+            Pill {
+                glyph: "\u{f08ae}"
+                accent: root.teal
+                value: root.pct(gpu.value)
+                visible: Plasmoid.configuration.showGpu && !isNaN(root.num(gpu.value))
+            }
+            Pill {
+                visible: Plasmoid.configuration.showNet
+                glyph: "\u{f06f3}"
+                accent: root.subtext
+                value: "↓" + root.rate(down.value) + " ↑" + root.rate(up.value)
+            }
+        }
+    }
+
+    component Pill: Rectangle {
+        id: pill
+        property string glyph
+        property color accent
+        property string value
+
+        implicitHeight: Math.round(Kirigami.Units.gridUnit * 1.25)
+        implicitWidth: row.implicitWidth + Kirigami.Units.largeSpacing * 2
+        radius: height / 2
+        // "graphite" (Mocha Islands panel theme): neutral glass; "tinted": each pill's accent
+        readonly property bool graphite: Plasmoid.configuration.style === "graphite"
+        color: graphite ? Qt.rgba(1, 1, 1, area.containsMouse ? 0.11 : 0.06)
+                        : Qt.rgba(accent.r, accent.g, accent.b, area.containsMouse ? 0.20 : 0.12)
+        border.width: 1
+        border.color: graphite ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(accent.r, accent.g, accent.b, 0.28)
+        Behavior on color { ColorAnimation { duration: Kirigami.Units.shortDuration } }
+
+        Row {
+            id: row
+            anchors.centerIn: parent
+            spacing: Math.round(Kirigami.Units.smallSpacing * 1.5)
+
+            Text {
+                text: pill.glyph
+                color: pill.graphite ? root.subtext : pill.accent
+                font.family: root.mono
+                font.pointSize: Kirigami.Theme.defaultFont.pointSize
+                anchors.verticalCenter: parent.verticalCenter
+            }
+            Text {
+                text: pill.value
+                color: root.text
+                font.family: root.mono
+                font.pointSize: Kirigami.Theme.smallFont.pointSize + 0.5
+                font.features: { "tnum": 1 }
+                anchors.verticalCenter: parent.verticalCenter
+            }
+        }
+    }
+}

@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "Plasma/Theme",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "akanbaz"
+            }
+        ],
+        "Category": "Plasma Theme",
+        "Description": "Mocha liquid-glass panels matching the Surfboard dock, for the Mocha Surf panel theme",
+        "EnabledByDefault": true,
+        "Id": "mocha-surf",
+        "License": "GPL-2.0-or-later",
+        "Name": "Mocha Surf",
+        "Version": "0.1.0",
+        "Website": "https://github.com/akanbaz/mocha-plasma"
+    },
+    "X-Plasma-API": "5.0",
+    "FallbackTheme": "default"
+}

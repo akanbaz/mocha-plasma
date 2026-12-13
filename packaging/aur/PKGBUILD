@@ -1,0 +1,48 @@
+# Maintainer: akanbaz <https://github.com/akanbaz>
+pkgname=mocha-plasma-git
+_name=mocha-plasma
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Catppuccin glass widgets and panel styles for KDE Plasma 6: pick the ones you want"
+arch=(any)
+url="https://github.com/akanbaz/mocha-plasma"
+license=(GPL-2.0-or-later)
+depends=(plasma-workspace plasma5support kpackage kcmutils kiconthemes python
+         ttf-jetbrains-mono-nerd noto-fonts-emoji)
+optdepends=('kdialog: the checklist window (otherwise it asks in the terminal)'
+            'kdeplasma-addons: weather sources for Mocha Weather'
+            'python-icalendar: calendar events in Mocha Calendar'
+            'python-recurring-ical-events: repeating calendar events in Mocha Calendar'
+            'networkmanager: Mocha VPN'
+            'kdeconnect: "Play here" in Mocha Media and Mocha Now Playing'
+            'ydotool: pasting from Mocha Clipboard'
+            'surfboard: the dock the Mocha Surf panel style is made to match')
+makedepends=(git)
+provides=("$_name")
+conflicts=("$_name")
+install="$_name.install"
+source=("git+$url.git")
+sha256sums=('SKIP')
+
+pkgver() {
+    cd "$_name"
+    local tag
+    tag=$(git describe --tags --abbrev=0 2>/dev/null | sed 's/^v//') || tag=0.1.0
+    printf "%s.r%s.g%s" "$tag" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+build() {
+    cd "$_name"
+    python3 tools/build.py
+}
+
+package() {
+    cd "$_name"
+    # the widgets and styles are not installed system-wide: each user picks
+    # the ones they want with `mocha-plasma`, which installs them into their home
+    install -Dm755 mocha-plasma "$pkgdir/usr/bin/mocha-plasma"
+    install -d "$pkgdir/usr/share/$_name"
+    cp -r dist styles "$pkgdir/usr/share/$_name/"
+    install -Dm644 README.md "$pkgdir/usr/share/doc/$_name/README.md"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

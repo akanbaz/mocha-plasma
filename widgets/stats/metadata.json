@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "akanbaz"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "Compact CPU, RAM, GPU and network pills in Catppuccin colours",
+        "Icon": "utilities-system-monitor",
+        "Id": "io.github.akanbaz.mocha.stats",
+        "License": "GPL-2.0-or-later",
+        "Name": "Mocha Stats",
+        "Version": "0.1.0",
+        "Website": "https://github.com/akanbaz/mocha-plasma",
+        "BugReportUrl": "https://github.com/akanbaz/mocha-plasma/issues"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}
