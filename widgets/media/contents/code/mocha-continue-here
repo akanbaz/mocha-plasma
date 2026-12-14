@@ -32,7 +32,7 @@ DRY = os.environ.get("MOCHA_CONTINUE_DRY") == "1"
 MUSIC_APPS = re.compile(
     r"spotify|youtube|yt ?music|morphe|revanced|vanced|newpipe|apple music|amazon music|"
     r"jiosaavn|saavn|gaana|wynk|hungama|soundcloud|deezer|tidal|qobuz|pandora|napster|"
-    r"anghami|audiomack|resso|poweramp|musicolet|vlc|music|podcast|pocket ?casts|audible", re.I)
+    r"anghami|audiomack|resso|poweramp|musicolet|meld|vlc|music|podcast|pocket ?casts|audible", re.I)
 MPRIS = "org.mpris.MediaPlayer2"
 PLAYER = "org.mpris.MediaPlayer2.Player"
 PROPS = "org.freedesktop.DBus.Properties"
@@ -124,7 +124,9 @@ def main():
     except dbus.DBusException:
         identity = ""
     app = re.sub(r" - [^-]*$", "", identity)          # "Spotify - Galaxy S25 Ultra" -> "Spotify"
-    if not MUSIC_APPS.search(app):
+    # any app that reports a song with an album and an artist is a music player too
+    has_album = bool(str(meta.get("xesam:album", "")).strip()) and bool(first_artist(meta.get("xesam:artist", "")))
+    if not MUSIC_APPS.search(app) and not has_album:
         # X, Instagram, browsers...: the phone sends post text, not a song, and no link
         say("ERR", f"{app or 'This app'} isn't a music or YouTube app, so there's no song to continue")
     title = str(meta.get("xesam:title", "")).strip()

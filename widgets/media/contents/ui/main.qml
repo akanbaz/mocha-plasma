@@ -141,7 +141,8 @@ PlasmoidItem {
     readonly property string remoteApp: remote ? String(player.identity || "").replace(/ - [^-]*$/, "") : ""
     // "Play here" only for music and YouTube apps (same list as contents/code/mocha-continue-here):
     // for X, Instagram, browsers... the phone sends post text, not a song, and no link
-    readonly property bool remoteIsMusic: remote && /spotify|youtube|yt ?music|morphe|revanced|vanced|newpipe|apple music|amazon music|jiosaavn|saavn|gaana|wynk|hungama|soundcloud|deezer|tidal|qobuz|pandora|napster|anghami|audiomack|resso|poweramp|musicolet|vlc|music|podcast|pocket ?casts|audible/i.test(remoteApp)
+    readonly property bool remoteIsMusic: remote && /spotify|youtube|yt ?music|morphe|revanced|vanced|newpipe|apple music|amazon music|jiosaavn|saavn|gaana|wynk|hungama|soundcloud|deezer|tidal|qobuz|pandora|napster|anghami|audiomack|resso|poweramp|musicolet|meld|vlc|music|podcast|pocket ?casts|audible/i.test(remoteApp)
+        || (remote && !!player.album && !!player.artist)
     readonly property string remoteDevice: remote ? (String(player.identity || "").match(/ - ([^-]*)$/) || ["", "phone"])[1] : ""
 
     // Bring the player's window to the front. The app's own Raise() is usually

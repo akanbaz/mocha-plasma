@@ -109,7 +109,8 @@ PlasmoidItem {
     }
     readonly property bool onPhone: active && String(player.desktopEntry || "").indexOf("org.kde.kdeconnect") === 0
     // "Play here" only for music and YouTube apps (same list as contents/code/mocha-continue-here)
-    readonly property bool phoneMusic: onPhone && /spotify|youtube|yt ?music|morphe|revanced|vanced|newpipe|apple music|amazon music|jiosaavn|saavn|gaana|wynk|hungama|soundcloud|deezer|tidal|qobuz|pandora|napster|anghami|audiomack|resso|poweramp|musicolet|vlc|music|podcast|pocket ?casts|audible/i.test(String(player.identity || "").replace(/ - [^-]*$/, ""))
+    readonly property bool phoneMusic: onPhone && /spotify|youtube|yt ?music|morphe|revanced|vanced|newpipe|apple music|amazon music|jiosaavn|saavn|gaana|wynk|hungama|soundcloud|deezer|tidal|qobuz|pandora|napster|anghami|audiomack|resso|poweramp|musicolet|meld|vlc|music|podcast|pocket ?casts|audible/i.test(String(player.identity || "").replace(/ - [^-]*$/, ""))
+        || (onPhone && !!player.album && !!player.artist)
     // pause the phone and carry on from the same second here (contents/code/mocha-continue-here)
     function continueHere() {
         requestSeq++;
