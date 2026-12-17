@@ -5,6 +5,6 @@
   <kcfgfile name=""/>
   <group name="General">
     <entry name="flavour" type="String"><default>mocha</default></entry>
-    <entry name="accent" type="String"><default>mauve</default></entry>
+    <entry name="accent" type="String"><default>auto</default></entry>
   </group>
 </kcfg>

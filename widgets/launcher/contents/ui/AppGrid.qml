@@ -94,7 +94,7 @@ GridView {
         Rectangle {
             anchors.fill: parent
             anchors.margins: Kirigami.Units.smallSpacing
-            radius: Kirigami.Units.cornerRadius * 2
+            radius: pal.windowRadius
             color: pal.accentColor
             opacity: tile.selected ? 0.30 : (hover.hovered ? 0.16 : 0)
             border.width: tile.selected ? 1 : 0

@@ -194,12 +194,11 @@ PlasmoidItem {
                 anchors.centerIn: parent
                 width: content.implicitWidth
                 height: content.implicitHeight
-                radius: Kirigami.Units.cornerRadius * 4
+                radius: pal.cardRadius
                 color: Qt.rgba(Kirigami.Theme.backgroundColor.r, Kirigami.Theme.backgroundColor.g,
                                Kirigami.Theme.backgroundColor.b, 0.96)
                 border.width: 1
-                border.color: Qt.rgba(pal.accentColor.r, pal.accentColor.g,
-                                      pal.accentColor.b, 0.30)
+                border.color: pal.borderColor
                 scale: content.cardScale
                 opacity: content.cardOpacity
 

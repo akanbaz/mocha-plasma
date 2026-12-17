@@ -5,18 +5,31 @@
         MochaPalette {
             id: pal
             flavour: Plasmoid.configuration.flavour   // "frappe", "macchiato", "mocha"
-            accent: Plasmoid.configuration.accent     // "mauve", "blue", "lavender", …
+            accent: Plasmoid.configuration.accent     // "auto" (follow desktop), "mauve", "blue", …
         }
 
-    and use pal.text, pal.green, pal.accent, pal.glass(0.92) …
+    and use pal.text, pal.green, pal.accentColor, pal.glass(0.92) …
+    Geometry and border strength come from the Mocha Glass profile via
+    ~/.cache/mocha-tweaks/glass-state.json (written by mocha_glass.py):
+    pal.windowRadius, pal.cardRadius, pal.dockRadius and pal.borderAlpha.
     Colours: Catppuccin (https://catppuccin.com), MIT licence.
 */
 import QtQuick
+import org.kde.plasma.plasma5support as P5Support
 
 QtObject {
     id: pal
     property string flavour: "mocha"
-    property string accent: "mauve"
+    property string accent: "auto"
+
+    // Mocha Glass profile (polled from the synced state file; defaults match the profile)
+    property real windowRadius: 12
+    property real cardRadius: 16
+    property real dockRadius: 22
+    property real borderAlpha: 0.12
+    // the active desktop accent, when accent is "auto" / "desktop" / empty
+    property string desktopAccentName: "mauve"
+    property color desktopAccent: "#cba6f7"
 
     readonly property var flavours: ({
         frappe: {
@@ -79,8 +92,13 @@ QtObject {
     readonly property color mantle: c.mantle
     readonly property color crust: c.crust
 
+    // "auto" / "desktop" / empty follow the accent picked in Mocha Tweaks
+    readonly property bool followsDesktop: accent === "" || accent === "auto" || accent === "desktop"
     // the chosen accent colour
-    readonly property color accentColor: c[accents.indexOf(accent) >= 0 ? accent : "mauve"]
+    readonly property color accentColor: followsDesktop ? desktopAccent
+                                       : c[accents.indexOf(accent) >= 0 ? accent : "mauve"]
+    // the profile's border strength as a theme-coloured border
+    readonly property color borderColor: Qt.rgba(1, 1, 1, borderAlpha)
 
     // a colour at some opacity: pal.alpha(pal.green, 0.2)
     function alpha(col, a) {
@@ -89,5 +107,50 @@ QtObject {
     // the glass card fill
     function glass(a) {
         return alpha(crust, a === undefined ? 0.92 : a);
+    }
+
+    // ---- Mocha Glass profile state: tiny executable poll (no file:// access needed) ----
+    property bool _pollBusy: false
+    readonly property string _stateCommand: 'cat "$HOME/.cache/mocha-tweaks/glass-state.json" 2>/dev/null'
+
+    function _readState(text) {
+        try {
+            const s = JSON.parse(text);
+            if (!s || typeof s !== "object")
+                return;
+            if (typeof s.windowRadius === "number") windowRadius = s.windowRadius;
+            if (typeof s.cardRadius === "number") cardRadius = s.cardRadius;
+            if (typeof s.dockRadius === "number") dockRadius = s.dockRadius;
+            if (typeof s.borderAlpha === "number") borderAlpha = s.borderAlpha;
+            if (typeof s.accent === "string" && /^#[0-9a-fA-F]{6}$/.test(s.accent))
+                desktopAccent = s.accent;
+            if (typeof s.accentName === "string" && s.accentName.length > 0)
+                desktopAccentName = s.accentName;
+        } catch (e) {
+            // keep the last good profile
+        }
+    }
+
+    property P5Support.DataSource _stateSource: P5Support.DataSource {
+        engine: "executable"
+        connectedSources: []
+        onNewData: (source, data) => {
+            disconnectSource(source);
+            pal._pollBusy = false;
+            if (data && data.stdout)
+                pal._readState(String(data.stdout));
+        }
+    }
+    property Timer _stateTimer: Timer {
+        interval: 1500
+        running: true
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: {
+            if (pal._pollBusy)
+                return;
+            pal._pollBusy = true;
+            pal._stateSource.connectSource(pal._stateCommand);
+        }
     }
 }

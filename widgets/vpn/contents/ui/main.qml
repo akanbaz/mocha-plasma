@@ -183,7 +183,7 @@ PlasmoidItem {
                         : Qt.rgba(root.accent.r, root.accent.g, root.accent.b,
                                   (area.containsMouse || root.cardOpen) ? 0.22 : 0.14)
             border.width: 1
-            border.color: calm ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.36)
+            border.color: calm ? Qt.rgba(1, 1, 1, pal.borderAlpha) : Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.36)
             Behavior on color { ColorAnimation { duration: Kirigami.Units.shortDuration } }
 
             Row {
@@ -269,10 +269,10 @@ PlasmoidItem {
                 id: glass
                 anchors.fill: parent
                 anchors.margins: shell.shadowPad
-                radius: Kirigami.Units.cornerRadius * 3
+                radius: pal.cardRadius
                 color: pal.glass(0.92)
                 border.width: 1
-                border.color: Qt.rgba(1, 1, 1, 0.11)
+                border.color: pal.borderColor
                 shadow.size: shell.shadowPad
                 shadow.color: Qt.rgba(0, 0, 0, 0.40)
                 shadow.yOffset: 2
@@ -380,7 +380,7 @@ PlasmoidItem {
         cursorShape: Qt.PointingHandCursor
         Rectangle {
             anchors.fill: parent
-            radius: Kirigami.Units.cornerRadius * 2
+            radius: pal.windowRadius
             color: rb.highlighted ? "transparent" : Qt.rgba(1, 1, 1, rb.containsMouse ? 0.07 : 0)
             Behavior on color { ColorAnimation { duration: Kirigami.Units.shortDuration } }
         }
@@ -399,7 +399,7 @@ PlasmoidItem {
         Rectangle {
             anchors.fill: parent
             visible: sr.isActive || sr.isPending
-            radius: Kirigami.Units.cornerRadius * 2
+            radius: pal.windowRadius
             gradient: Gradient {
                 orientation: Gradient.Horizontal
                 GradientStop { position: 0.0; color: Qt.rgba(root.mauve.r, root.mauve.g, root.mauve.b, sr.containsMouse ? 0.22 : 0.16) }
@@ -497,7 +497,7 @@ PlasmoidItem {
             radius: width / 2
             color: rf.cc ? "transparent" : Qt.rgba(1, 1, 1, 0.08)
             border.width: 1
-            border.color: Qt.rgba(1, 1, 1, 0.16)
+            border.color: pal.borderColor
         }
     }
 }

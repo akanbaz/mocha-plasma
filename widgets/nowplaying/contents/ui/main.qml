@@ -216,13 +216,13 @@ PlasmoidItem {
                     anchors.fill: parent
                     visible: art.status === Image.Ready
                     source: art
-                    radius: Kirigami.Units.cornerRadius * 2.5
+                    radius: pal.windowRadius
                     color: "transparent"
                 }
                 Rectangle {
                     anchors.fill: parent
                     visible: art.status !== Image.Ready
-                    radius: Kirigami.Units.cornerRadius * 2.5
+                    radius: pal.windowRadius
                     color: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.18)
                     Kirigami.Icon {
                         anchors.centerIn: parent

@@ -78,7 +78,7 @@ Item {
                         anchors.centerIn: parent
                         width: Math.min(parent.width, parent.height) - 4
                         height: width
-                        radius: Kirigami.Units.cornerRadius
+                        radius: Math.max(4, pal.windowRadius / 2)
                         color: pal.alpha(pal.accentColor, 0.22)
                         border.width: 1
                         border.color: pal.alpha(pal.accentColor, 0.75)

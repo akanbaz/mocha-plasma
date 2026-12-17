@@ -45,7 +45,7 @@ ColumnLayout {
                     anchors.fill: parent
                     visible: bigArt.status === Image.Ready
                     source: bigArt
-                    radius: Kirigami.Units.cornerRadius * 3
+                    radius: pal.windowRadius
                     color: "transparent"
                     shadow.size: Kirigami.Units.gridUnit
                     shadow.color: Qt.rgba(0, 0, 0, 0.45)
@@ -54,7 +54,7 @@ ColumnLayout {
                 Rectangle {
                     anchors.fill: parent
                     visible: bigArt.status !== Image.Ready
-                    radius: Kirigami.Units.cornerRadius * 3
+                    radius: pal.windowRadius
                     color: Qt.rgba(root.mauve.r, root.mauve.g, root.mauve.b, 0.14)
                     Kirigami.Icon {
                         anchors.centerIn: parent
@@ -300,7 +300,7 @@ ColumnLayout {
                 radius: height / 2
                 color: current ? Qt.rgba(root.mauve.r, root.mauve.g, root.mauve.b, 0.25) : Qt.rgba(1, 1, 1, 0.05)
                 border.width: 1
-                border.color: current ? Qt.rgba(root.mauve.r, root.mauve.g, root.mauve.b, 0.5) : Qt.rgba(1, 1, 1, 0.08)
+                border.color: current ? Qt.rgba(root.mauve.r, root.mauve.g, root.mauve.b, 0.5) : pal.borderColor
                 Row {
                     id: chipRow
                     anchors.centerIn: parent

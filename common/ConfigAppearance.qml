@@ -26,6 +26,8 @@ KCM.SimpleKCM {
         { id: "macchiato", label: "Macchiato" },
         { id: "mocha", label: "Mocha" }
     ]
+    readonly property bool followsDesktop: page.cfg_accent === "" || page.cfg_accent === "auto"
+                                           || page.cfg_accent === "desktop"
 
     Kirigami.FormLayout {
         QQC2.ComboBox {
@@ -38,8 +40,20 @@ KCM.SimpleKCM {
             onActivated: page.cfg_flavour = currentValue
         }
 
-        GridLayout {
+        QQC2.CheckBox {
             Kirigami.FormData.label: "Accent:"
+            text: "Follow desktop (" + pal.desktopAccentName + ")"
+            checked: page.followsDesktop
+            onToggled: {
+                if (checked)
+                    page.cfg_accent = "auto";
+                else if (page.followsDesktop)
+                    page.cfg_accent = pal.desktopAccentName;
+            }
+        }
+
+        GridLayout {
+            Kirigami.FormData.label: " "
             columns: 7
             rowSpacing: Kirigami.Units.smallSpacing
             columnSpacing: Kirigami.Units.smallSpacing
@@ -50,7 +64,7 @@ KCM.SimpleKCM {
                     Layout.preferredWidth: Kirigami.Units.gridUnit * 1.6
                     Layout.preferredHeight: Kirigami.Units.gridUnit * 1.6
                     checkable: true
-                    checked: page.cfg_accent === modelData
+                    checked: !page.followsDesktop && page.cfg_accent === modelData
                     onClicked: page.cfg_accent = modelData
                     QQC2.ToolTip.text: modelData.charAt(0).toUpperCase() + modelData.slice(1)
                     QQC2.ToolTip.visible: hovered
@@ -72,10 +86,10 @@ KCM.SimpleKCM {
             Kirigami.FormData.label: "Preview:"
             implicitWidth: Kirigami.Units.gridUnit * 14
             implicitHeight: Kirigami.Units.gridUnit * 3
-            radius: Kirigami.Units.cornerRadius * 3
+            radius: pal.cardRadius
             color: pal.glass(0.95)
             border.width: 1
-            border.color: Qt.rgba(1, 1, 1, 0.11)
+            border.color: pal.borderColor
             RowLayout {
                 anchors.fill: parent
                 anchors.margins: Kirigami.Units.largeSpacing
@@ -104,7 +118,7 @@ KCM.SimpleKCM {
             wrapMode: Text.Wrap
             font: Kirigami.Theme.smallFont
             opacity: 0.7
-            text: "Each widget keeps its own colours. To change all of them at once, run: mocha-plasma theme <flavour> <accent>"
+            text: "\"Follow desktop\" uses the accent picked in Mocha Tweaks → Accent. Card radius and border strength follow the Glass profile. To change all widgets at once, run: mocha-plasma theme <flavour> <accent>"
         }
     }
 }

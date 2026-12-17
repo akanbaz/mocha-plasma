@@ -10,7 +10,7 @@ import org.kde.kirigami as Kirigami
 Item {
     id: glassRoot
     property bool hovered: false
-    property real radius: Kirigami.Units.cornerRadius * 4
+    property real radius: pal.cardRadius
     property string rail: "single"
 
     readonly property bool joined: rail === "top" || rail === "middle" || rail === "bottom"
@@ -25,7 +25,7 @@ Item {
         radius: glassRoot.radius
         color: glassRoot.fill
         border.width: 1
-        border.color: Qt.rgba(1, 1, 1, 0.16)
+        border.color: pal.borderColor
         shadow.size: Kirigami.Units.gridUnit * 1.2
         shadow.color: Qt.rgba(0, 0, 0, 0.22)
         shadow.yOffset: 3
@@ -46,7 +46,7 @@ Item {
             radius: glassRoot.radius
             color: glassRoot.fill
             border.width: 1
-            border.color: Qt.rgba(1, 1, 1, 0.16)
+            border.color: pal.borderColor
             Behavior on color { ColorAnimation { duration: 250 } }
         }
         Rectangle {   // hairline where this widget meets the one above
@@ -54,7 +54,7 @@ Item {
             x: Kirigami.Units.largeSpacing * 1.5
             width: parent.width - x * 2
             height: 1
-            color: Qt.rgba(1, 1, 1, 0.09)
+            color: Qt.rgba(1, 1, 1, pal.borderAlpha * 0.5625)
         }
     }
 

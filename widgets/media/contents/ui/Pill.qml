@@ -39,7 +39,7 @@ Item {
             : Qt.rgba(root.mauve.r, root.mauve.g, root.mauve.b, (root.expanded || wheelArea.containsMouse) ? 0.20 : 0.12)
         border.width: 1
         border.color: rep.graphite
-            ? Qt.rgba(1, 1, 1, root.expanded ? 0.26 : 0.12)
+            ? Qt.rgba(1, 1, 1, root.expanded ? Math.min(1, pal.borderAlpha * 2) : pal.borderAlpha)
             : Qt.rgba(root.mauve.r, root.mauve.g, root.mauve.b, root.expanded ? 0.55 : 0.28)
         Behavior on color { ColorAnimation { duration: Kirigami.Units.shortDuration } }
 

@@ -211,7 +211,7 @@ PlasmoidItem {
         color: graphite ? Qt.rgba(1, 1, 1, area.containsMouse ? 0.11 : 0.06)
                         : Qt.rgba(accent.r, accent.g, accent.b, area.containsMouse ? 0.20 : 0.12)
         border.width: 1
-        border.color: graphite ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(accent.r, accent.g, accent.b, 0.28)
+        border.color: graphite ? Qt.rgba(1, 1, 1, pal.borderAlpha) : Qt.rgba(accent.r, accent.g, accent.b, 0.28)
         Behavior on color { ColorAnimation { duration: Kirigami.Units.shortDuration } }
 
         Row {

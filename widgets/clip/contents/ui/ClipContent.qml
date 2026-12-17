@@ -125,7 +125,7 @@ FocusScope {
                 radius: height / 2
                 color: Qt.rgba(1, 1, 1, 0.04)
                 border.width: 1
-                border.color: Qt.rgba(1, 1, 1, 0.08)
+                border.color: pal.borderColor
                 Row {
                     id: chipRow
                     anchors.centerIn: parent
@@ -203,7 +203,7 @@ FocusScope {
 
                 Rectangle {
                     anchors.fill: parent
-                    radius: Kirigami.Units.cornerRadius * 2
+                    radius: pal.windowRadius
                     color: pal.accentColor
                     opacity: row.selected ? 0.26 : (hover.hovered ? 0.14 : 0.04)
                     border.width: row.selected ? 1 : 0
@@ -221,7 +221,7 @@ FocusScope {
                     Rectangle {
                         Layout.preferredWidth: row.kind === "image" ? Kirigami.Units.gridUnit * 6 : Kirigami.Units.gridUnit * 1.9
                         Layout.preferredHeight: row.kind === "image" ? row.height - Kirigami.Units.largeSpacing * 2 : Kirigami.Units.gridUnit * 1.9
-                        radius: Kirigami.Units.cornerRadius * 1.5
+                        radius: Math.max(4, pal.windowRadius / 2)
                         color: {
                             const c = row.kind === "url" ? content.blue : row.kind === "image" ? content.teal : content.mauve;
                             return Qt.rgba(c.r, c.g, c.b, 0.14);
@@ -380,7 +380,7 @@ FocusScope {
                     anchors.top: parent.top
                     anchors.bottom: parent.bottom
                     width: parent.width * clearBtn.progress
-                    radius: Kirigami.Units.cornerRadius
+                    radius: Math.max(3, pal.windowRadius / 4)
                     color: Qt.rgba(content.red.r, content.red.g, content.red.b, 0.35)
                     visible: clearBtn.progress > 0
                 }
