@@ -1,8 +1,9 @@
 import QtQuick
 import org.kde.kirigami as Kirigami
 
-// Glossy glass card shared by the Mocha desktop widgets: a faint Mocha tint,
-// a sheen across the top half, a light rim and a soft shadow.
+// Surfboard-style Mocha liquid glass card shared by the Mocha desktop widgets:
+// translucent Mocha tint, dark crust outer rim, luminous accent-tinted inner hairline,
+// soft top-edge specular glow, and shadow.
 //
 // `rail` joins stacked widgets into one continuous card. "single" is a card of its own;
 // "top", "middle" and "bottom" each draw their slice of one tall rounded slab, so only
@@ -16,7 +17,9 @@ Item {
     readonly property bool joined: rail === "top" || rail === "middle" || rail === "bottom"
     readonly property bool joinTop: rail === "middle" || rail === "bottom"
     readonly property bool joinBottom: rail === "top" || rail === "middle"
-    readonly property color fill: pal.glass(hovered ? 0.48 : 0.40)
+    readonly property color fill: pal.alpha(pal.base, hovered ? 0.62 : 0.54)
+    readonly property color outerRim: pal.alpha(pal.crust, 0.78)
+    readonly property color innerRim: pal.alpha(pal.accentColor, Math.min(0.42, pal.borderAlpha * 2.2))
 
     // ---- a card of its own ----
     Kirigami.ShadowedRectangle {
@@ -25,11 +28,21 @@ Item {
         radius: glassRoot.radius
         color: glassRoot.fill
         border.width: 1
-        border.color: pal.borderColor
+        border.color: glassRoot.outerRim
         shadow.size: Kirigami.Units.gridUnit * 1.2
-        shadow.color: Qt.rgba(0, 0, 0, 0.22)
+        shadow.color: Qt.rgba(0, 0, 0, 0.28)
         shadow.yOffset: 3
-        Behavior on color { ColorAnimation { duration: 250 } }
+        Behavior on color { ColorAnimation { duration: 240 } }
+
+        // Surfboard-style luminous inner rim
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: 1
+            radius: Math.max(0, glassRoot.radius - 1)
+            color: "transparent"
+            border.width: 1
+            border.color: glassRoot.innerRim
+        }
     }
 
     // ---- one slice of the rail slab ----
@@ -46,30 +59,53 @@ Item {
             radius: glassRoot.radius
             color: glassRoot.fill
             border.width: 1
-            border.color: pal.borderColor
-            Behavior on color { ColorAnimation { duration: 250 } }
+            border.color: glassRoot.outerRim
+            Behavior on color { ColorAnimation { duration: 240 } }
+
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: 1
+                radius: Math.max(0, glassRoot.radius - 1)
+                color: "transparent"
+                border.width: 1
+                border.color: glassRoot.innerRim
+            }
         }
         Rectangle {   // hairline where this widget meets the one above
             visible: glassRoot.joinTop
             x: Kirigami.Units.largeSpacing * 1.5
             width: parent.width - x * 2
             height: 1
-            color: Qt.rgba(1, 1, 1, pal.borderAlpha * 0.5625)
+            color: pal.alpha(pal.accentColor, pal.borderAlpha * 0.9)
         }
     }
 
-    // sheen: only at the top of a card or of the whole slab
+    // inner top-edge glow + catch-light (only at the top of a card or of the whole slab)
     Rectangle {
         visible: !glassRoot.joinTop
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.margins: 1
-        height: Math.min(parent.height * 0.55, Kirigami.Units.gridUnit * 8)
-        radius: glassRoot.radius - 1
+        anchors.margins: 2
+        height: Math.min(parent.height * 0.45, Kirigami.Units.gridUnit * 6)
+        radius: Math.max(0, glassRoot.radius - 2)
         gradient: Gradient {
-            GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.12) }
+            GradientStop { position: 0.0; color: pal.alpha(pal.accentColor, 0.09) }
+            GradientStop { position: 0.35; color: Qt.rgba(1, 1, 1, 0.04) }
             GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, 0.0) }
+        }
+    }
+    Rectangle {
+        visible: !glassRoot.joinTop
+        x: glassRoot.radius
+        y: 1
+        width: Math.max(0, parent.width - 2 * glassRoot.radius)
+        height: 1
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0) }
+            GradientStop { position: 0.5; color: pal.alpha(pal.text, 0.22) }
+            GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, 0) }
         }
     }
 }

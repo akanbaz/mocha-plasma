@@ -184,7 +184,7 @@ PlasmoidItem {
                                   (area.containsMouse || root.cardOpen) ? 0.22 : 0.14)
             border.width: 1
             border.color: calm ? Qt.rgba(1, 1, 1, pal.borderAlpha) : Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.36)
-            Behavior on color { ColorAnimation { duration: Kirigami.Units.shortDuration } }
+            Behavior on color { ColorAnimation { duration: 150 } }
 
             Row {
                 id: row
@@ -236,7 +236,7 @@ PlasmoidItem {
                     font.pointSize: Kirigami.Theme.smallFont.pointSize + 0.5
                     anchors.verticalCenter: parent.verticalCenter
                     rotation: root.cardOpen ? 180 : 0
-                    Behavior on rotation { NumberAnimation { duration: Kirigami.Units.shortDuration } }
+                    Behavior on rotation { NumberAnimation { duration: 150 } }
                 }
             }
         }
@@ -264,29 +264,38 @@ PlasmoidItem {
             focus: true
             Keys.onEscapePressed: root.cardOpen = false
 
-            // the card: Mocha glass, like the desktop cards but denser for reading over windows
+            // the card: Surfboard-style Mocha liquid glass (dark outer rim + accent inner hairline)
             Kirigami.ShadowedRectangle {
                 id: glass
                 anchors.fill: parent
                 anchors.margins: shell.shadowPad
                 radius: pal.cardRadius
-                color: pal.glass(0.92)
+                color: pal.alpha(pal.base, 0.93)
                 border.width: 1
-                border.color: pal.borderColor
+                border.color: pal.alpha(pal.crust, 0.82)
                 shadow.size: shell.shadowPad
-                shadow.color: Qt.rgba(0, 0, 0, 0.40)
+                shadow.color: Qt.rgba(0, 0, 0, 0.42)
                 shadow.yOffset: 2
 
+                // luminous accent inner rim
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: 1
+                    radius: Math.max(0, parent.radius - 1)
+                    color: "transparent"
+                    border.width: 1
+                    border.color: pal.alpha(pal.accentColor, Math.min(0.42, pal.borderAlpha * 2.2))
+                }
                 // sheen across the top
                 Rectangle {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.top: parent.top
-                    anchors.margins: 1
-                    height: Math.round(parent.height * 0.45)
-                    radius: parent.radius - 1
+                    anchors.margins: 2
+                    height: Math.round(parent.height * 0.40)
+                    radius: Math.max(0, parent.radius - 2)
                     gradient: Gradient {
-                        GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.06) }
+                        GradientStop { position: 0.0; color: pal.alpha(pal.accentColor, 0.08) }
                         GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, 0) }
                     }
                 }
@@ -299,7 +308,7 @@ PlasmoidItem {
                     gradient: Gradient {
                         orientation: Gradient.Horizontal
                         GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0) }
-                        GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, 0.14) }
+                        GradientStop { position: 0.5; color: pal.alpha(pal.text, 0.22) }
                         GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, 0) }
                     }
                 }
@@ -382,7 +391,7 @@ PlasmoidItem {
             anchors.fill: parent
             radius: pal.windowRadius
             color: rb.highlighted ? "transparent" : Qt.rgba(1, 1, 1, rb.containsMouse ? 0.07 : 0)
-            Behavior on color { ColorAnimation { duration: Kirigami.Units.shortDuration } }
+            Behavior on color { ColorAnimation { duration: 150 } }
         }
     }
 

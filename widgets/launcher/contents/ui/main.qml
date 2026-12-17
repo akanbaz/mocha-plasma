@@ -155,7 +155,7 @@ PlasmoidItem {
             active: mouse.containsMouse || launcher.visible
             scale: mouse.pressed ? 0.88 : 1
             Behavior on scale {
-                NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutBack }
+                NumberAnimation { duration: 150; easing.type: Easing.OutBack }
             }
         }
 
@@ -195,12 +195,33 @@ PlasmoidItem {
                 width: content.implicitWidth
                 height: content.implicitHeight
                 radius: pal.cardRadius
-                color: Qt.rgba(Kirigami.Theme.backgroundColor.r, Kirigami.Theme.backgroundColor.g,
-                               Kirigami.Theme.backgroundColor.b, 0.96)
+                color: pal.alpha(pal.base, 0.95)
                 border.width: 1
-                border.color: pal.borderColor
+                border.color: pal.alpha(pal.crust, 0.85)
                 scale: content.cardScale
                 opacity: content.cardOpacity
+
+                // Surfboard-style luminous accent inner rim + top catch-light
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: 1
+                    radius: Math.max(0, parent.radius - 1)
+                    color: "transparent"
+                    border.width: 1
+                    border.color: pal.alpha(pal.accentColor, Math.min(0.42, pal.borderAlpha * 2.2))
+                }
+                Rectangle {
+                    x: parent.radius
+                    y: 1
+                    width: parent.width - 2 * parent.radius
+                    height: 1
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0) }
+                        GradientStop { position: 0.5; color: pal.alpha(pal.text, 0.22) }
+                        GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, 0) }
+                    }
+                }
 
                 // Swallow clicks so they don't reach the close-on-click area.
                 MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }

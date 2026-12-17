@@ -184,7 +184,7 @@ PlasmoidItem {
 
         opacity: root.shown ? 1 : 0
         visible: opacity > 0.01
-        Behavior on opacity { NumberAnimation { duration: Kirigami.Units.longDuration * 2; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: 360; easing.type: Easing.OutCubic } }
 
         HoverHandler { id: hover }
         GlassCard { anchors.fill: parent; hovered: hover.hovered }
@@ -327,7 +327,7 @@ PlasmoidItem {
             radius: width / 2
             color: b.big ? root.accent : Qt.rgba(1, 1, 1, b.hovered ? 0.14 : 0)
             scale: b.pressed ? 0.9 : 1
-            Behavior on scale { NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutBack } }
+            Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutBack } }
         }
         contentItem: Item {
             Kirigami.Icon {

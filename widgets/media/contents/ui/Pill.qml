@@ -19,10 +19,10 @@ Item {
     visible: root.shown || Layout.preferredWidth > 0.5
     opacity: root.shown ? 1 : 0
     Behavior on Layout.preferredWidth {
-        NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic }
+        NumberAnimation { duration: 240; easing.type: Easing.OutCubic }
     }
     Behavior on opacity {
-        NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic }
+        NumberAnimation { duration: 240; easing.type: Easing.OutCubic }
     }
 
     Rectangle {
@@ -41,7 +41,7 @@ Item {
         border.color: rep.graphite
             ? Qt.rgba(1, 1, 1, root.expanded ? Math.min(1, pal.borderAlpha * 2) : pal.borderAlpha)
             : Qt.rgba(root.mauve.r, root.mauve.g, root.mauve.b, root.expanded ? 0.55 : 0.28)
-        Behavior on color { ColorAnimation { duration: Kirigami.Units.shortDuration } }
+        Behavior on color { ColorAnimation { duration: 150 } }
 
         // progress line along the bottom edge
         Rectangle {
@@ -203,7 +203,7 @@ Item {
             radius: width / 2
             color: root.mauve
             opacity: mouse.containsMouse ? 0.30 : (btn.highlighted ? 0.18 : 0)
-            Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration } }
+            Behavior on opacity { NumberAnimation { duration: 150 } }
         }
         Kirigami.Icon {
             anchors.centerIn: parent
@@ -213,7 +213,7 @@ Item {
             color: root.text
             isMask: true
             scale: mouse.pressed ? 0.85 : 1
-            Behavior on scale { NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutBack } }
+            Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutBack } }
         }
         MouseArea {
             id: mouse

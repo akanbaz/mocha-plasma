@@ -139,7 +139,7 @@ FocusScope {
                             height: Kirigami.Units.gridUnit * 1.4
                             radius: height / 2
                             color: on ? Qt.rgba(content.mauve.r, content.mauve.g, content.mauve.b, 0.25) : "transparent"
-                            Behavior on color { ColorAnimation { duration: Kirigami.Units.shortDuration } }
+                            Behavior on color { ColorAnimation { duration: 150 } }
                             PC3.Label {
                                 id: chipText
                                 anchors.centerIn: parent
@@ -208,7 +208,7 @@ FocusScope {
                     opacity: row.selected ? 0.26 : (hover.hovered ? 0.14 : 0.04)
                     border.width: row.selected ? 1 : 0
                     border.color: pal.accentColor
-                    Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration } }
+                    Behavior on opacity { NumberAnimation { duration: 150 } }
                 }
 
                 RowLayout {
@@ -368,7 +368,7 @@ FocusScope {
                     id: drainClear
                     running: false
                     to: 0
-                    duration: Kirigami.Units.longDuration
+                    duration: 240
                     easing.type: Easing.OutCubic
                 }
                 onPressedChanged: {

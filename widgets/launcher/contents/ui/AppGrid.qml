@@ -99,7 +99,7 @@ GridView {
             opacity: tile.selected ? 0.30 : (hover.hovered ? 0.16 : 0)
             border.width: tile.selected ? 1 : 0
             border.color: pal.accentColor
-            Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration } }
+            Behavior on opacity { NumberAnimation { duration: 150 } }
         }
 
         ColumnLayout {
@@ -115,7 +115,7 @@ GridView {
                 active: tile.hot
                 scale: tile.hot ? 1.08 : 1
                 Behavior on scale {
-                    NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutBack }
+                    NumberAnimation { duration: 240; easing.type: Easing.OutBack }
                 }
             }
             PC3.Label {

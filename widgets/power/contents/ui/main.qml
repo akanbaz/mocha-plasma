@@ -58,7 +58,7 @@ PlasmoidItem {
             anchors.horizontalCenterOffset: area.gap / 2
             width: Math.round(Kirigami.Units.gridUnit * 1.4); height: width; radius: width / 2
             color: Qt.rgba(1, 1, 1, area.containsMouse ? 0.10 : 0)
-            Behavior on color { ColorAnimation { duration: Kirigami.Units.shortDuration } }
+            Behavior on color { ColorAnimation { duration: 150 } }
         }
         Text {
             anchors.verticalCenter: parent.verticalCenter

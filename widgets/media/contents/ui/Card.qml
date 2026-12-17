@@ -336,8 +336,8 @@ ColumnLayout {
             radius: width / 2
             color: rb.big ? root.mauve : Qt.rgba(1, 1, 1, rb.hovered ? 0.10 : 0.0)
             scale: rb.pressed ? 0.92 : 1
-            Behavior on scale { NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutBack } }
-            Behavior on color { ColorAnimation { duration: Kirigami.Units.shortDuration } }
+            Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutBack } }
+            Behavior on color { ColorAnimation { duration: 150 } }
         }
         contentItem: Item {
             Kirigami.Icon {
