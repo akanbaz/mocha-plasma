@@ -108,15 +108,20 @@ PlasmoidItem {
         }
         GridLayout {
             visible: root.onDesktop
-            anchors.fill: parent
-            anchors.margins: Kirigami.Units.largeSpacing * 1.5
+            // natural height, centred, so the space above and below the meters stays even
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.leftMargin: Kirigami.Units.largeSpacing * 1.5
+            anchors.rightMargin: Kirigami.Units.largeSpacing * 1.5
             columns: 2
-            rowSpacing: Kirigami.Units.largeSpacing
+            rowSpacing: Kirigami.Units.largeSpacing * 1.75
             columnSpacing: Kirigami.Units.largeSpacing * 2.5
             Meter { glyph: ""; label: "CPU"; accent: root.mauve; percent: root.num(cpu.value) }
-            Meter { glyph: "\u{f035b}"; label: "RAM"; accent: root.blue; percent: root.num(ram.value) }
+            Meter { glyph: "\u{efc5}"; label: "RAM"; accent: root.blue; percent: root.num(ram.value) }
             Meter { glyph: "\u{f08ae}"; label: "GPU"; accent: root.teal; percent: root.num(gpu.value) }
             Meter { glyph: "\u{f06f3}"; label: "NET"; accent: root.subtext; percent: NaN
+                    fraction: root.activity(down.value, up.value)
                     value: "↓" + root.rate(down.value).trim() + "  ↑" + root.rate(up.value).trim() }
         }
 
@@ -144,6 +149,13 @@ PlasmoidItem {
     }
 
     // one desktop meter: glyph + label on the left, value on the right, thin bar underneath
+    // network activity as 0..1 on a log scale in KB/s: 25 KB/s is about a quarter, 1 MB/s
+    // over half, 100 MB/s fills the bar
+    function activity(d, u) {
+        const b = Math.max(0, num(d) || 0) + Math.max(0, num(u) || 0);
+        return Math.min(1, Math.log10(1 + b / 1000) / 5);
+    }
+
     component Meter: ColumnLayout {
         id: meter
         property string glyph
@@ -151,11 +163,12 @@ PlasmoidItem {
         property color accent
         property real percent: NaN
         property string value: isNaN(percent) ? "--" : Math.round(percent) + "%"
+        property real fraction: isNaN(percent) ? 0 : percent / 100
         Layout.fillWidth: true
-        Layout.fillHeight: true
-        spacing: Math.round(Kirigami.Units.smallSpacing * 1.5)
+        spacing: Math.round(Kirigami.Units.smallSpacing * 0.75)
         RowLayout {
             Layout.fillWidth: true
+            Layout.preferredHeight: Math.ceil(Kirigami.Units.gridUnit * 1.15)
             spacing: Kirigami.Units.smallSpacing * 1.5
             Text { text: meter.glyph; color: meter.accent; font.family: root.mono; font.pointSize: Kirigami.Theme.defaultFont.pointSize }
             Text { text: meter.label; color: root.subtext; font.pointSize: Kirigami.Theme.smallFont.pointSize; font.weight: Font.DemiBold; font.letterSpacing: 0.6 }
@@ -169,21 +182,19 @@ PlasmoidItem {
                 font.features: { "tnum": 1 }
             }
         }
-        Rectangle {   // bar track (not for the network meter, which has no percentage)
+        Rectangle {   // bar track; every meter has one, so the rows line up
             Layout.fillWidth: true
             Layout.preferredHeight: 4
             radius: 2
-            visible: !isNaN(meter.percent)
             color: Qt.rgba(1, 1, 1, 0.08)
             Rectangle {
                 height: parent.height
                 radius: 2
-                width: parent.width * Math.max(0, Math.min(1, meter.percent / 100))
+                width: parent.width * Math.max(0, Math.min(1, meter.fraction))
                 color: meter.accent
                 Behavior on width { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
             }
         }
-        Item { Layout.fillHeight: true; visible: isNaN(meter.percent) }
     }
 
     component Pill: Rectangle {
