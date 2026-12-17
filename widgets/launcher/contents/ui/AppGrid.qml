@@ -26,6 +26,25 @@ GridView {
 
     PC3.ScrollBar.vertical: PC3.ScrollBar {}
 
+    // Velocity tilt: while the grid scrolls, tiles lean back in proportion to how fast it
+    // moves, and spring upright when it stops. A jump after a pause (search, reset) doesn't count.
+    property real tilt: 0
+    property real _lastY: 0
+    property double _lastT: 0
+    Behavior on tilt { SpringAnimation { spring: 3.2; damping: 0.32; epsilon: 0.05 } }
+    onContentYChanged: {
+        const now = Date.now();
+        const dt = now - _lastT;
+        if (dt > 8 && dt < 200) {
+            const v = (contentY - _lastY) / dt;              // px per ms
+            tilt = Math.max(-22, Math.min(22, v * 10));
+            settle.restart();
+        }
+        _lastY = contentY;
+        _lastT = now;
+    }
+    Timer { id: settle; interval: 80; onTriggered: grid.tilt = 0 }
+
     Keys.onReturnPressed: launch(currentIndex)
     Keys.onEnterPressed: launch(currentIndex)
     Keys.onUpPressed: event => {
@@ -54,6 +73,12 @@ GridView {
 
         width: grid.cellWidth
         height: grid.cellHeight
+        transform: Rotation {
+            origin.x: tile.width / 2
+            origin.y: tile.height / 2
+            axis { x: 1; y: 0; z: 0 }
+            angle: grid.tilt
+        }
 
         Rectangle {
             anchors.fill: parent

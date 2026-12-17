@@ -17,6 +17,7 @@ FocusScope {
     readonly property color teal: pal.teal
     readonly property color peach: pal.peach
     readonly property color subtext: pal.subtext0
+    readonly property color red: pal.red
     readonly property string mono: "JetBrainsMono Nerd Font"
 
     property real cardScale: 1
@@ -273,6 +274,19 @@ FocusScope {
                         }
                     }
 
+                    // pin: a heart that fills with liquid; always shown once pinned
+                    LiquidHeart {
+                        Layout.alignment: Qt.AlignVCenter
+                        visible: hover.hovered || row.selected || row.model.starred
+                        on: !!row.model.starred
+                        fill: content.red
+                        onToggled: row.model.starred = !row.model.starred
+                        QQC2.ToolTip.text: row.model.starred ? "Unpin" : "Pin"
+                        QQC2.ToolTip.visible: hoverHeart.hovered
+                        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                        HoverHandler { id: hoverHeart }
+                    }
+
                     // hover actions
                     PC3.ToolButton {
                         visible: hover.hovered || row.selected
@@ -337,19 +351,42 @@ FocusScope {
                 elide: Text.ElideRight
                 horizontalAlignment: Text.AlignHCenter
             }
+            // Hold to clear: red fill sweeps across while held, drains if let go early.
             PC3.ToolButton {
-                text: content.confirmClear ? "Confirm clear" : "Clear"
+                id: clearBtn
+                text: progress > 0 ? "Hold to clear" : "Clear"
                 icon.name: "edit-clear-history"
-                onClicked: {
-                    if (content.confirmClear) {
-                        content.model.clearHistory();
-                        content.confirmClear = false;
-                    } else {
-                        content.confirmClear = true;
-                        confirmTimer.restart();
-                    }
+                property real progress: 0
+                NumberAnimation on progress {
+                    id: holdFill
+                    running: false
+                    to: 1
+                    duration: 900 * (1 - clearBtn.progress)
+                    onFinished: if (clearBtn.progress >= 1) { content.model.clearHistory(); drainClear.restart(); }
                 }
-                Timer { id: confirmTimer; interval: 3000; onTriggered: content.confirmClear = false }
+                NumberAnimation on progress {
+                    id: drainClear
+                    running: false
+                    to: 0
+                    duration: Kirigami.Units.longDuration
+                    easing.type: Easing.OutCubic
+                }
+                onPressedChanged: {
+                    if (pressed) { drainClear.stop(); holdFill.restart(); }
+                    else { holdFill.stop(); drainClear.restart(); }
+                }
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    width: parent.width * clearBtn.progress
+                    radius: Kirigami.Units.cornerRadius
+                    color: Qt.rgba(content.red.r, content.red.g, content.red.b, 0.35)
+                    visible: clearBtn.progress > 0
+                }
+                QQC2.ToolTip.text: "Press and hold to clear the history"
+                QQC2.ToolTip.visible: hovered && !pressed
+                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
             }
         }
     }
