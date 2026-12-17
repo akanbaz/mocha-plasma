@@ -27,23 +27,39 @@ GridView {
     PC3.ScrollBar.vertical: PC3.ScrollBar {}
 
     // Velocity tilt: while the grid scrolls, tiles lean back in proportion to how fast it
-    // moves, and spring upright when it stops. A jump after a pause (search, reset) doesn't count.
+    // moves, and spring upright when it stops. Speed is smoothed over the last few scroll
+    // events (touchpads send many tiny ones, wheels a few big ones). A jump after a pause
+    // (typing a search, reopening) doesn't count.
     property real tilt: 0
+    property real _vel: 0
     property real _lastY: 0
     property double _lastT: 0
-    Behavior on tilt { SpringAnimation { spring: 3.2; damping: 0.32; epsilon: 0.05 } }
+    Behavior on tilt { SpringAnimation { spring: 2.6; damping: 0.22; epsilon: 0.05 } }
     onContentYChanged: {
         const now = Date.now();
         const dt = now - _lastT;
-        if (dt > 8 && dt < 200) {
-            const v = (contentY - _lastY) / dt;              // px per ms
-            tilt = Math.max(-22, Math.min(22, v * 10));
+        if (dt < 250) {
+            const v = (contentY - _lastY) / Math.max(4, dt);    // px per ms
+            _vel = _vel * 0.5 + v * 0.5;
+            tilt = Math.max(-28, Math.min(28, _vel * 16));
             settle.restart();
+        } else {
+            _vel = 0;
         }
         _lastY = contentY;
         _lastT = now;
     }
-    Timer { id: settle; interval: 80; onTriggered: grid.tilt = 0 }
+    // Lean around the tile's horizontal centre line with a close perspective (Qt's own
+    // Rotation uses a very distant one, so the lean is hardly visible on tile-sized items).
+    function tiltMatrix(w, h) {
+        const a = tilt * Math.PI / 180, s = Math.sin(a), c = Math.cos(a), d = w * 2.2;
+        const cx = w / 2, cy = h / 2;
+        return Qt.matrix4x4(1, -cx * s / d, 0, cx * s * cy / d,
+                            0, c - cy * s / d, 0, cy - c * cy + cy * cy * s / d,
+                            0, 0, 1, 0,
+                            0, -s / d, 0, 1 + s * cy / d);
+    }
+    Timer { id: settle; interval: 180; onTriggered: { grid._vel = 0; grid.tilt = 0; } }
 
     Keys.onReturnPressed: launch(currentIndex)
     Keys.onEnterPressed: launch(currentIndex)
@@ -73,12 +89,7 @@ GridView {
 
         width: grid.cellWidth
         height: grid.cellHeight
-        transform: Rotation {
-            origin.x: tile.width / 2
-            origin.y: tile.height / 2
-            axis { x: 1; y: 0; z: 0 }
-            angle: grid.tilt
-        }
+        transform: Matrix4x4 { matrix: grid.tiltMatrix(tile.width, tile.height) }
 
         Rectangle {
             anchors.fill: parent
