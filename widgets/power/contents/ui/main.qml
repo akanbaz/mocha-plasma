@@ -37,19 +37,33 @@ PlasmoidItem {
 
     fullRepresentation: MouseArea {
         id: area
-        Layout.preferredWidth: Math.round(Kirigami.Units.gridUnit * 1.5)
+        // a short divider and a little gap on the left keep ⏻ apart from the clock beside it
+        readonly property int gap: Math.round(Kirigami.Units.smallSpacing * 1.5)
+        Layout.preferredWidth: Math.round(Kirigami.Units.gridUnit * 1.5) + gap
         Layout.minimumWidth: Layout.preferredWidth
         Layout.fillHeight: true
         hoverEnabled: true
         onClicked: root.leave()
         Rectangle {
-            anchors.centerIn: parent
+            visible: Plasmoid.formFactor === PlasmaCore.Types.Horizontal
+            x: 0
+            anchors.verticalCenter: parent.verticalCenter
+            width: 1
+            height: Math.round(Kirigami.Units.gridUnit * 0.8)
+            color: Qt.rgba(0.804, 0.839, 0.957, 0.14)
+        }
+        Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.horizontalCenterOffset: area.gap / 2
             width: Math.round(Kirigami.Units.gridUnit * 1.4); height: width; radius: width / 2
             color: Qt.rgba(1, 1, 1, area.containsMouse ? 0.10 : 0)
             Behavior on color { ColorAnimation { duration: Kirigami.Units.shortDuration } }
         }
         Text {
-            anchors.centerIn: parent
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.horizontalCenterOffset: area.gap / 2
             text: "\u{f0425}"   // power
             color: area.containsMouse ? pal.red : pal.text
             font.family: "JetBrainsMono Nerd Font"

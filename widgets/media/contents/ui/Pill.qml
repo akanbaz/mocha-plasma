@@ -29,7 +29,7 @@ Item {
         id: pill
         anchors.verticalCenter: parent.verticalCenter
         implicitHeight: Math.round(Kirigami.Units.gridUnit * 1.25)
-        implicitWidth: row.implicitWidth + Kirigami.Units.smallSpacing * 3
+        implicitWidth: row.implicitWidth + Kirigami.Units.largeSpacing * 2   // same side padding as the other pills
         width: implicitWidth
         height: implicitHeight
         radius: height / 2
@@ -47,10 +47,12 @@ Item {
         Rectangle {
             anchors.left: parent.left
             anchors.bottom: parent.bottom
-            anchors.leftMargin: pill.radius / 2
+            // inset from the rim and the rounded ends, so the line doesn't sit on the border
+            anchors.bottomMargin: 1
+            anchors.leftMargin: pill.radius * 0.7
             height: 2
             radius: 1
-            width: (pill.width - pill.radius) * root.progress
+            width: (pill.width - pill.radius * 1.4) * root.progress
             visible: root.length > 0
             gradient: Gradient {
                 orientation: Gradient.Horizontal
@@ -125,6 +127,10 @@ Item {
                 Text {
                     id: label
                     y: 0
+                    // at rest a long title ends in "…" instead of being cut mid-letter;
+                    // on hover it shows in full and scrolls
+                    width: wheelArea.containsMouse ? implicitWidth : titleBox.width
+                    elide: wheelArea.containsMouse ? Text.ElideNone : Text.ElideRight
                     textFormat: Text.StyledText
                     font.pointSize: Kirigami.Theme.smallFont.pointSize + 0.5
                     color: root.text

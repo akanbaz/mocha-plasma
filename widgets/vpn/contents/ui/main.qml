@@ -36,7 +36,7 @@ PlasmoidItem {
     readonly property color yellow: pal.yellow
     readonly property color red: pal.red
     readonly property color subtext: pal.subtext0
-    readonly property color overlay: pal.overlay0
+    readonly property color overlay: pal.overlay2   // overlay0 was too faint on the panel
     readonly property color text: pal.text
     readonly property color mauve: pal.accentColor
     readonly property string mono: "JetBrainsMono Nerd Font"
@@ -177,10 +177,13 @@ PlasmoidItem {
             width: implicitWidth
             height: implicitHeight
             radius: height / 2
-            color: Qt.rgba(root.accent.r, root.accent.g, root.accent.b,
-                           (area.containsMouse || root.cardOpen) ? 0.22 : (root.on ? 0.14 : 0.08))
+            // off: a quiet neutral pill; colour is kept for on (green) and connecting (yellow)
+            readonly property bool calm: !root.on && !root.connecting
+            color: calm ? Qt.rgba(1, 1, 1, (area.containsMouse || root.cardOpen) ? 0.11 : 0.06)
+                        : Qt.rgba(root.accent.r, root.accent.g, root.accent.b,
+                                  (area.containsMouse || root.cardOpen) ? 0.22 : 0.14)
             border.width: 1
-            border.color: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, root.on ? 0.36 : 0.22)
+            border.color: calm ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.36)
             Behavior on color { ColorAnimation { duration: Kirigami.Units.shortDuration } }
 
             Row {

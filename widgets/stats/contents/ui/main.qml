@@ -132,7 +132,7 @@ PlasmoidItem {
             spacing: Kirigami.Units.smallSpacing
 
             Pill { glyph: "";     accent: root.mauve;   value: root.pct(cpu.value); visible: Plasmoid.configuration.showCpu }
-            Pill { glyph: "\u{f035b}";  accent: root.blue;    value: root.pct(ram.value); visible: Plasmoid.configuration.showRam }
+            Pill { glyph: "\u{efc5}";  accent: root.blue;    value: root.pct(ram.value); visible: Plasmoid.configuration.showRam }
             Pill {
                 glyph: "\u{f08ae}"
                 accent: root.teal
