@@ -1,5 +1,5 @@
 /*
-    Mocha Stats: CPU / RAM / GPU / network pills for the panel.
+    Mocha Stats: CPU / RAM / GPU / network pills for the panel, or a card of meters on the desktop.
     Values use JetBrainsMono Nerd Font and fixed-width padding, so the
     pills never change width as the numbers change.
 */
@@ -30,6 +30,8 @@ PlasmoidItem {
     readonly property string mono: "JetBrainsMono Nerd Font"
 
     preferredRepresentation: fullRepresentation
+    // on the desktop the stats are a card (2 × 2 meters); in a panel they stay pills
+    readonly property bool onDesktop: Plasmoid.formFactor === PlasmaCore.Types.Planar
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
 
     Sensors.Sensor { id: cpu;     sensorId: "cpu/all/usage";               updateRateLimit: Plasmoid.configuration.interval }
@@ -86,14 +88,41 @@ PlasmoidItem {
 
     fullRepresentation: MouseArea {
         id: area
-        Layout.preferredWidth: pills.implicitWidth
-        Layout.minimumWidth: pills.implicitWidth
+        Layout.preferredWidth: root.onDesktop ? Kirigami.Units.gridUnit * 17 : pills.implicitWidth
+        Layout.minimumWidth: root.onDesktop ? Kirigami.Units.gridUnit * 13 : pills.implicitWidth
+        Layout.preferredHeight: root.onDesktop ? Kirigami.Units.gridUnit * 6 : -1
         Layout.fillHeight: true
+        Layout.fillWidth: root.onDesktop
+        Layout.maximumWidth: root.onDesktop ? Number.POSITIVE_INFINITY : -1
+        Layout.maximumHeight: root.onDesktop ? Number.POSITIVE_INFINITY : -1
         hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
         onClicked: runner.connectSource("plasma-systemmonitor # " + Date.now())
+
+        // ---- desktop: a glass card of four meters ----
+        GlassCard {
+            anchors.fill: parent
+            visible: root.onDesktop
+            hovered: area.containsMouse
+            rail: Plasmoid.configuration.railPosition
+        }
+        GridLayout {
+            visible: root.onDesktop
+            anchors.fill: parent
+            anchors.margins: Kirigami.Units.largeSpacing * 1.5
+            columns: 2
+            rowSpacing: Kirigami.Units.largeSpacing
+            columnSpacing: Kirigami.Units.largeSpacing * 2.5
+            Meter { glyph: ""; label: "CPU"; accent: root.mauve; percent: root.num(cpu.value) }
+            Meter { glyph: "\u{f035b}"; label: "RAM"; accent: root.blue; percent: root.num(ram.value) }
+            Meter { glyph: "\u{f08ae}"; label: "GPU"; accent: root.teal; percent: root.num(gpu.value) }
+            Meter { glyph: "\u{f06f3}"; label: "NET"; accent: root.subtext; percent: NaN
+                    value: "↓" + root.rate(down.value).trim() + "  ↑" + root.rate(up.value).trim() }
+        }
 
         RowLayout {
             id: pills
+            visible: !root.onDesktop
             anchors.verticalCenter: parent.verticalCenter
             spacing: Kirigami.Units.smallSpacing
 
@@ -112,6 +141,49 @@ PlasmoidItem {
                 value: "↓" + root.rate(down.value) + " ↑" + root.rate(up.value)
             }
         }
+    }
+
+    // one desktop meter: glyph + label on the left, value on the right, thin bar underneath
+    component Meter: ColumnLayout {
+        id: meter
+        property string glyph
+        property string label
+        property color accent
+        property real percent: NaN
+        property string value: isNaN(percent) ? "--" : Math.round(percent) + "%"
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        spacing: Math.round(Kirigami.Units.smallSpacing * 1.5)
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Kirigami.Units.smallSpacing * 1.5
+            Text { text: meter.glyph; color: meter.accent; font.family: root.mono; font.pointSize: Kirigami.Theme.defaultFont.pointSize }
+            Text { text: meter.label; color: root.subtext; font.pointSize: Kirigami.Theme.smallFont.pointSize; font.weight: Font.DemiBold; font.letterSpacing: 0.6 }
+            Item { Layout.fillWidth: true }
+            Text {
+                text: meter.value
+                color: root.text
+                font.family: root.mono
+                font.pointSize: meter.label === "NET" ? Kirigami.Theme.smallFont.pointSize + 0.5 : Kirigami.Theme.defaultFont.pointSize + 1
+                font.weight: Font.DemiBold
+                font.features: { "tnum": 1 }
+            }
+        }
+        Rectangle {   // bar track (not for the network meter, which has no percentage)
+            Layout.fillWidth: true
+            Layout.preferredHeight: 4
+            radius: 2
+            visible: !isNaN(meter.percent)
+            color: Qt.rgba(1, 1, 1, 0.08)
+            Rectangle {
+                height: parent.height
+                radius: 2
+                width: parent.width * Math.max(0, Math.min(1, meter.percent / 100))
+                color: meter.accent
+                Behavior on width { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
+            }
+        }
+        Item { Layout.fillHeight: true; visible: isNaN(meter.percent) }
     }
 
     component Pill: Rectangle {

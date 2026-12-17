@@ -7,6 +7,7 @@ import org.kde.plasma.plasma5support as P5Support
 
 KCM.SimpleKCM {
     id: page
+    property string cfg_railPosition
     property string cfg_provider
     property string cfg_placeInfo
     property alias cfg_forecastDays: days.value
@@ -101,6 +102,22 @@ KCM.SimpleKCM {
             from: 10; to: 180; stepSize: 5
             textFromValue: v => v + " min"
             valueFromText: t => parseInt(t)
+        }
+        QQC2.ComboBox {
+            Kirigami.FormData.label: "Stack position:"
+            implicitContentWidthPolicy: QQC2.ComboBox.WidestText
+            model: [{ id: "single", label: "On its own" }, { id: "top", label: "Top of a stack" },
+                    { id: "middle", label: "Middle of a stack" }, { id: "bottom", label: "Bottom of a stack" }]
+            textRole: "label"; valueRole: "id"
+            currentIndex: Math.max(0, ["single", "top", "middle", "bottom"].indexOf(cfg_railPosition))
+            onActivated: cfg_railPosition = currentValue
+        }
+        QQC2.Label {
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 20
+            wrapMode: Text.Wrap
+            font: Kirigami.Theme.smallFont
+            color: Kirigami.Theme.disabledTextColor
+            text: "Place Mocha desktop widgets edge to edge, one above another, and set each one's position: they join into a single glass card."
         }
     }
 }

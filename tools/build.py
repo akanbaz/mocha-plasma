@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Build the Mocha widgets: copy each widget into build/, add the shared files from
-common/ (palette + Appearance page), and pack dist/<id>.plasmoid for the KDE Store.
+common/ (palette, glass card + Appearance page), and pack dist/<id>.plasmoid for the KDE Store.
 
     python3 tools/build.py            # all widgets
     python3 tools/build.py clock vpn  # just these
@@ -12,7 +12,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-COMMON = ["MochaPalette.qml", "ConfigAppearance.qml"]
+COMMON = ["MochaPalette.qml", "ConfigAppearance.qml", "GlassCard.qml"]
 
 
 def build(name):

@@ -14,7 +14,7 @@ flavour and accent colour.
 | `weather` · Mocha Weather | Glass weather card with a short forecast | `kdeplasma-addons` (KDE's weather sources) |
 | `nowplaying` · Mocha Now Playing | Glass now-playing card for the desktop; fades away when nothing plays | — |
 | `media` · Mocha Media | Now-playing pill for a panel, with controls | — |
-| `stats` · Mocha Stats | CPU, memory, GPU and network pills for a panel | — |
+| `stats` · Mocha Stats | CPU, memory, GPU and network: pills in a panel, a card of meters on the desktop | — |
 | `vpn` · Mocha VPN | Pill showing which country your VPN exits in; click to switch | NetworkManager |
 | `launcher` · Mocha Launcher | Centred app grid with search and favourites | — |
 | `clip` · Mocha Clipboard | Centred clipboard history that pastes into the app you were in | `ydotool` for pasting |
@@ -94,6 +94,12 @@ The other options are on each widget's **General** page:
 - **VPN:** show when off, flag, check interval.
 - **Launcher:** icon and grid columns.
 - **Clipboard:** popup size.
+
+### One stacked card
+
+Calendar, Weather and Stats have a **Stack position** setting (On its own / Top / Middle / Bottom).
+Place them edge to edge on the desktop, one above another, and give each its position:
+they join into a single glass card with rounded outer corners and a thin line between sections.
 
 ## Building the .plasmoid files
 

@@ -1,9 +1,11 @@
 import QtQuick
+import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import org.kde.kcmutils as KCM
 
 KCM.SimpleKCM {
+    property string cfg_railPosition
     property alias cfg_showCpu: cpu.checked
     property alias cfg_showRam: ram.checked
     property alias cfg_showGpu: gpu.checked
@@ -31,6 +33,22 @@ KCM.SimpleKCM {
             textRole: "label"; valueRole: "id"
             currentIndex: cfg_style === "graphite" ? 1 : 0
             onActivated: cfg_style = currentValue
+        }
+        QQC2.ComboBox {
+            Kirigami.FormData.label: "Stack position:"
+            implicitContentWidthPolicy: QQC2.ComboBox.WidestText
+            model: [{ id: "single", label: "On its own" }, { id: "top", label: "Top of a stack" },
+                    { id: "middle", label: "Middle of a stack" }, { id: "bottom", label: "Bottom of a stack" }]
+            textRole: "label"; valueRole: "id"
+            currentIndex: Math.max(0, ["single", "top", "middle", "bottom"].indexOf(cfg_railPosition))
+            onActivated: cfg_railPosition = currentValue
+        }
+        QQC2.Label {
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 20
+            wrapMode: Text.Wrap
+            font: Kirigami.Theme.smallFont
+            color: Kirigami.Theme.disabledTextColor
+            text: "Place Mocha desktop widgets edge to edge, one above another, and set each one's position: they join into a single glass card."
         }
     }
 }

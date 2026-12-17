@@ -106,7 +106,7 @@ PlasmoidItem {
         Layout.preferredHeight: col.implicitHeight + Kirigami.Units.largeSpacing * 2
 
         HoverHandler { id: hover }
-        GlassCard { anchors.fill: parent; hovered: hover.hovered }
+        GlassCard { anchors.fill: parent; hovered: hover.hovered; rail: Plasmoid.configuration.railPosition }
 
         ColumnLayout {
             id: col

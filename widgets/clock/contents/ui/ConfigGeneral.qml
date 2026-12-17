@@ -6,6 +6,7 @@ import org.kde.kcmutils as KCM
 import org.kde.plasma.plasma5support as P5Support
 
 KCM.SimpleKCM {
+    property string cfg_railPosition
     property alias cfg_use24h: use24h.checked
     property alias cfg_showSeconds: showSeconds.checked
     property alias cfg_maxEvents: maxEvents.value
@@ -46,6 +47,22 @@ KCM.SimpleKCM {
                 + "\"Secret address in iCal format\"; Nextcloud and Outlook have the same). The file stays on this "
                 + "computer and only you can read it.\n\nPublic calendars: one per line as Name|#colour|https://….ics\n\n"
                 + "Needs python-icalendar and python-recurring-ical-events."
+        }
+        QQC2.ComboBox {
+            Kirigami.FormData.label: "Stack position:"
+            implicitContentWidthPolicy: QQC2.ComboBox.WidestText
+            model: [{ id: "single", label: "On its own" }, { id: "top", label: "Top of a stack" },
+                    { id: "middle", label: "Middle of a stack" }, { id: "bottom", label: "Bottom of a stack" }]
+            textRole: "label"; valueRole: "id"
+            currentIndex: Math.max(0, ["single", "top", "middle", "bottom"].indexOf(cfg_railPosition))
+            onActivated: cfg_railPosition = currentValue
+        }
+        QQC2.Label {
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 20
+            wrapMode: Text.Wrap
+            font: Kirigami.Theme.smallFont
+            color: Kirigami.Theme.disabledTextColor
+            text: "Place Mocha desktop widgets edge to edge, one above another, and set each one's position: they join into a single glass card."
         }
     }
 }

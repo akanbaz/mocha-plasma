@@ -88,32 +88,7 @@ PlasmoidItem {
             else if (root.data["Credit Url"]) Qt.openUrlExternally(root.data["Credit Url"]);
         }
 
-        // ---- glossy glass: faint Mocha tint, light rim, soft shadow ----
-        Kirigami.ShadowedRectangle {
-            id: glass
-            anchors.fill: parent
-            radius: Kirigami.Units.cornerRadius * 4
-            color: pal.glass(card.containsMouse ? 0.48 : 0.40)   // Mocha base, very light
-            border.width: 1
-            border.color: Qt.rgba(1, 1, 1, 0.16)
-            shadow.size: Kirigami.Units.gridUnit * 1.2
-            shadow.color: Qt.rgba(0, 0, 0, 0.22)
-            shadow.yOffset: 3
-            Behavior on color { ColorAnimation { duration: Kirigami.Units.longDuration } }
-        }
-        // gloss: a sheen across the top half that fades out
-        Rectangle {
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.margins: 1
-            height: parent.height * 0.55
-            radius: glass.radius - 1
-            gradient: Gradient {
-                GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.12) }
-                GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, 0.0) }
-            }
-        }
+        GlassCard { anchors.fill: parent; hovered: card.containsMouse; rail: Plasmoid.configuration.railPosition }
 
         ColumnLayout {
             id: col

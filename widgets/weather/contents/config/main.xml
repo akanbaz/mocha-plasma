@@ -4,6 +4,7 @@
       xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
   <kcfgfile name=""/>
   <group name="General">
+    <entry name="railPosition" type="String"><default>single</default></entry>
     <entry name="provider" type="String"><default>bbcukmet</default></entry>
     <entry name="placeInfo" type="String"><default></default></entry>
     <entry name="forecastDays" type="Int"><default>5</default></entry>
