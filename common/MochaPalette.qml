@@ -10,12 +10,12 @@
 
     and use pal.text, pal.green, pal.accentColor, pal.glass(0.92) …
     Geometry and border strength come from the Mocha Glass profile via
-    ~/.cache/mocha-tweaks/glass-state.json (written by mocha_glass.py):
+    ~/.cache/mocha-tweaks/glass-state.ini (written by mocha_glass.py):
     pal.windowRadius, pal.cardRadius, pal.dockRadius and pal.borderAlpha.
     Colours: Catppuccin (https://catppuccin.com), MIT licence.
 */
 import QtQuick
-import org.kde.plasma.plasma5support as P5Support
+import QtCore
 
 QtObject {
     id: pal
@@ -109,48 +109,35 @@ QtObject {
         return alpha(crust, a === undefined ? 0.92 : a);
     }
 
-    // ---- Mocha Glass profile state: tiny executable poll (no file:// access needed) ----
-    property bool _pollBusy: false
-    readonly property string _stateCommand: 'cat "$HOME/.cache/mocha-tweaks/glass-state.json" 2>/dev/null'
-
-    function _readState(text) {
-        try {
-            const s = JSON.parse(text);
-            if (!s || typeof s !== "object")
-                return;
-            if (typeof s.windowRadius === "number") windowRadius = s.windowRadius;
-            if (typeof s.cardRadius === "number") cardRadius = s.cardRadius;
-            if (typeof s.dockRadius === "number") dockRadius = s.dockRadius;
-            if (typeof s.borderAlpha === "number") borderAlpha = s.borderAlpha;
-            if (typeof s.accent === "string" && /^#[0-9a-fA-F]{6}$/.test(s.accent))
-                desktopAccent = s.accent;
-            if (typeof s.accentName === "string" && s.accentName.length > 0)
-                desktopAccentName = s.accentName;
-        } catch (e) {
-            // keep the last good profile
-        }
+    // ---- Mocha Glass profile state: in-process QSettings read (zero shell forks) ----
+    property Settings _stateCfg: Settings {
+        location: StandardPaths.writableLocation(StandardPaths.GenericCacheLocation) + "/mocha-tweaks/glass-state.ini"
+        category: "Glass"
     }
 
-    property P5Support.DataSource _stateSource: P5Support.DataSource {
-        engine: "executable"
-        connectedSources: []
-        onNewData: (source, data) => {
-            disconnectSource(source);
-            pal._pollBusy = false;
-            if (data && data.stdout)
-                pal._readState(String(data.stdout));
-        }
+    function _refreshState() {
+        _stateCfg.sync();
+        const wr = Number(_stateCfg.value("windowRadius", 12));
+        if (!isNaN(wr)) windowRadius = wr;
+        const cr = Number(_stateCfg.value("cardRadius", 16));
+        if (!isNaN(cr)) cardRadius = cr;
+        const dr = Number(_stateCfg.value("dockRadius", 22));
+        if (!isNaN(dr)) dockRadius = dr;
+        const ba = Number(_stateCfg.value("borderAlpha", 0.12));
+        if (!isNaN(ba)) borderAlpha = ba;
+        const ac = String(_stateCfg.value("accent", "#cba6f7"));
+        if (/^#[0-9a-fA-F]{6}$/.test(ac))
+            desktopAccent = ac;
+        const an = String(_stateCfg.value("accentName", "mauve"));
+        if (an.length > 0)
+            desktopAccentName = an;
     }
+
     property Timer _stateTimer: Timer {
-        interval: 1500
+        interval: 3000
         running: true
         repeat: true
         triggeredOnStart: true
-        onTriggered: {
-            if (pal._pollBusy)
-                return;
-            pal._pollBusy = true;
-            pal._stateSource.connectSource(pal._stateCommand);
-        }
+        onTriggered: pal._refreshState()
     }
 }
