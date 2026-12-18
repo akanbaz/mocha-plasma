@@ -4,7 +4,13 @@ Glass widgets and panel styles for **KDE Plasma 6**, in [Catppuccin](https://cat
 Take only the pieces you like: every widget is its own package, and every widget has its own
 flavour and accent colour.
 
-> Screenshots: _to do_ (`docs/`)
+<p align="center">
+  <img src="docs/stacked-card.png" width="320" alt="Calendar, Weather and Stats joined into one stacked glass card on the desktop">
+</p>
+<p align="center">
+  <img src="docs/top-bar.png" width="460" alt="A top bar in the Mocha Surf style with the Mocha VPN pill and the Mocha Power button">
+</p>
+<p align="center"><sub>Calendar, Weather and Stats as one stacked card · the Mocha Surf panel style with Mocha VPN and Mocha Power</sub></p>
 
 ## What's in it
 
