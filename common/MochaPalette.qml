@@ -9,13 +9,15 @@
         }
 
     and use pal.text, pal.green, pal.accentColor, pal.glass(0.92) …
-    Geometry and border strength come from the Mocha Glass profile via
-    ~/.cache/mocha-tweaks/glass-state.ini (written by mocha_glass.py):
-    pal.windowRadius, pal.cardRadius, pal.dockRadius and pal.borderAlpha.
+    accent "auto" follows the desktop: the Plasma accent colour, matched to the nearest Catppuccin
+    accent. Optional: a Mocha Glass profile in ~/.cache/mocha-tweaks/glass-state.ini (from the
+    author's Mocha Tweaks app) sets the accent and pal.windowRadius, pal.cardRadius,
+    pal.dockRadius and pal.borderAlpha; without it the defaults below are used.
     Colours: Catppuccin (https://catppuccin.com), MIT licence.
 */
 import QtQuick
 import QtCore
+import org.kde.kirigami as Kirigami
 
 QtObject {
     id: pal
@@ -92,7 +94,7 @@ QtObject {
     readonly property color mantle: c.mantle
     readonly property color crust: c.crust
 
-    // "auto" / "desktop" / empty follow the accent picked in Mocha Tweaks
+    // "auto" / "desktop" / empty follow the desktop accent (see the top of this file)
     readonly property bool followsDesktop: accent === "" || accent === "auto" || accent === "desktop"
     // the chosen accent colour
     readonly property color accentColor: followsDesktop ? desktopAccent
@@ -125,12 +127,34 @@ QtObject {
         if (!isNaN(dr)) dockRadius = dr;
         const ba = Number(_stateCfg.value("borderAlpha", 0.12));
         if (!isNaN(ba)) borderAlpha = ba;
-        const ac = String(_stateCfg.value("accent", "#cba6f7"));
-        if (/^#[0-9a-fA-F]{6}$/.test(ac))
+        const ac = String(_stateCfg.value("accent", ""));
+        const an = String(_stateCfg.value("accentName", ""));
+        if (/^#[0-9a-fA-F]{6}$/.test(ac)) {
             desktopAccent = ac;
-        const an = String(_stateCfg.value("accentName", "mauve"));
-        if (an.length > 0)
-            desktopAccentName = an;
+            desktopAccentName = an || "mauve";
+        } else {
+            // no Mocha Tweaks state: use the Plasma accent, snapped to the nearest Catppuccin accent
+            desktopAccentName = nearestAccent(_plasmaAccent);
+            desktopAccent = c[desktopAccentName];
+        }
+    }
+
+    readonly property color _plasmaAccent: Kirigami.Theme.highlightColor
+    on_PlasmaAccentChanged: _refreshState()
+    onFlavourChanged: _refreshState()
+
+    function nearestAccent(col) {
+        // by hue: Catppuccin accents are all pastel, so lightness and saturation say little
+        if (col.hslSaturation < 0.15)
+            return "mauve";   // a grey accent has no hue to match
+        let best = "mauve", bestD = 1e9;
+        for (const name of accents) {
+            const a = Qt.color(c[name]);
+            const dh = Math.abs(a.hslHue - col.hslHue);
+            const d = Math.min(dh, 1 - dh) + Math.abs(a.hslLightness - col.hslLightness) * 0.1;
+            if (d < bestD) { bestD = d; best = name; }
+        }
+        return best;
     }
 
     property Timer _stateTimer: Timer {

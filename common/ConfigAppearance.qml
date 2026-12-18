@@ -118,7 +118,7 @@ KCM.SimpleKCM {
             wrapMode: Text.Wrap
             font: Kirigami.Theme.smallFont
             opacity: 0.7
-            text: "\"Follow desktop\" uses the accent picked in Mocha Tweaks → Accent. Card radius and border strength follow the Glass profile. To change all widgets at once, run: mocha-plasma theme <flavour> <accent>"
+            text: "\"Follow desktop\" uses your Plasma accent colour (System Settings → Colours & Themes), matched to the nearest Catppuccin accent. To change all widgets at once, run: mocha-plasma theme <flavour> <accent>"
         }
     }
 }

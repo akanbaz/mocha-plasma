@@ -28,15 +28,16 @@ All widgets use **JetBrainsMono Nerd Font** for icons (`ttf-jetbrains-mono-nerd`
 
 ## Install
 
-### Arch Linux (AUR)
+### One widget at a time
+
+Download the `.plasmoid` files you want from the [latest release](https://github.com/akanbaz/mocha-plasma/releases/latest),
+then either right-click the desktop → **Add Widgets… → Get New Widgets… → Install Widget From Local File…**, or:
 
 ```bash
-paru -S mocha-plasma-git
-mocha-plasma
+kpackagetool6 -t Plasma/Applet -i io.github.akanbaz.mocha.clock-0.1.0.plasmoid
 ```
 
-The package only installs the `mocha-plasma` command and the files. Each user then runs `mocha-plasma`
-and ticks what they want.
+The panel styles aren't packaged on their own yet: use `mocha-plasma` (below) for those.
 
 ### From source (any distribution)
 
@@ -46,9 +47,17 @@ cd mocha-plasma
 ./mocha-plasma
 ```
 
-### KDE Store
+### Arch Linux
 
-Each widget is also on the KDE Store, so you can get it from **Add Widgets… → Get New Widgets…**.
+A PKGBUILD is in [`packaging/aur`](packaging/aur) (not on the AUR yet):
+
+```bash
+cd packaging/aur && makepkg -si
+mocha-plasma
+```
+
+The package only installs the `mocha-plasma` command and the files. Each user then runs `mocha-plasma`
+and ticks what they want.
 
 ## Choosing what you want
 
@@ -72,7 +81,8 @@ place the ones you want. Panel styles are chosen in **System Settings → Colour
 Every widget has an **Appearance** page in its settings (right-click → Configure…):
 
 - **Flavour:** Frappé, Macchiato or Mocha
-- **Accent:** any of the 14 Catppuccin accents
+- **Accent:** any of the 14 Catppuccin accents, or **Follow desktop** (the default), which takes your
+  Plasma accent colour and uses the nearest Catppuccin accent
 
 Each widget keeps its own choice, so you can mix them. To set all of them at once:
 
