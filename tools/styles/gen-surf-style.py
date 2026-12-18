@@ -5,9 +5,9 @@ inner lavender glow), so the top bar matches the dock. Derived from gen-islands-
 
 Only panel backgrounds are drawn; everything else (popups, tooltips...) falls back to the
 default Plasma style, and colours keep following the Catppuccin Mocha colour scheme (no
-colors file). Used by the Mocha Surf panel theme (mocha-panel-theme). Based on tools/gen-panel-svg.py from the user's glossy-dock project.
+colors file). Used by the Mocha Surf panel theme (mocha-panel-theme).
 
-Usage: gen-islands-style.py [style dir]  (default ~/.local/share/plasma/desktoptheme/mocha-surf)
+Usage: gen-surf-style.py [style dir]  (default ~/.local/share/plasma/desktoptheme/mocha-surf)
 """
 import json
 import pathlib
@@ -27,12 +27,18 @@ def mix(a, b, t):
 
 
 PLAIN = False   # set while drawing a rim-less frame
+SOFT = False    # set while drawing the top bar: a 1 px light hairline instead of the plate's 2 px slate rim
 
 
 def profile(opacity):
     """Rim profile as (pixels in from the outer edge, colour, opacity), outside to inside."""
     if PLAIN:
         return [(0.0, FILL, opacity)]
+    if SOFT:
+        # the bar sits against dark maximized windows, where the plate's 2 px slate rim read as a
+        # harsh seam: one pixel of the fill lifted slightly toward Mocha text instead
+        line = mix(FILL, "#cdd6f4", 0.12)
+        return [(0.0, line, opacity), (0.99, line, opacity), (1.0, FILL, opacity)]
     # the Surfboard plate's rim, measured: two solid slate pixels, then straight into the fill
     return [(0.0, "#535462", 1.0), (1.0, "#535462", 1.0), (1.01, "#4c4d5b", 1.0), (1.85, "#4c4d5b", 1.0),
             (1.9, FILL, opacity)]
@@ -103,9 +109,14 @@ def frame(prefix, opacity, y0, margins):
 
 
 def svg(opacity):
+    global SOFT
     lines = ['<?xml version="1.0" encoding="UTF-8"?>',
              '<svg xmlns="http://www.w3.org/2000/svg" width="700" height="400" viewBox="0 0 700 400">']
-    lines += frame("", opacity, 20, (RADIUS, RADIUS, RADIUS, RADIUS))
+    SOFT = True
+    try:
+        lines += frame("", opacity, 20, (RADIUS, RADIUS, RADIUS, RADIUS))
+    finally:
+        SOFT = False
     lines += [
         '<rect id="thick-hint-top-margin" x="640" y="10" width="1" height="2" fill="none"/>',
         '<rect id="thick-hint-bottom-margin" x="650" y="10" width="1" height="2" fill="none"/>',
@@ -165,7 +176,8 @@ def main():
         "KPlugin": {"Authors": [{"Name": "akanbaz"}], "Category": "Plasma Theme",
                     "Description": "Mocha liquid-glass panels matching the Surfboard dock, for the Mocha Surf panel theme",
                     "EnabledByDefault": True, "Id": "mocha-surf", "License": "GPL-2.0-or-later",
-                    "Name": "Mocha Surf", "Version": "1.0"},
+                    "Name": "Mocha Surf", "Version": "0.1.0", "Website": "https://github.com/akanbaz/mocha-plasma",
+                    "BugReportUrl": "https://github.com/akanbaz/mocha-plasma/issues"},
         "X-Plasma-API": "5.0",
         "FallbackTheme": "default",
     }, indent=4) + "\n")

@@ -4,7 +4,7 @@
 Only panel backgrounds are drawn; everything else (popups, tooltips...) falls back to the
 default Plasma style, and colours keep following the Catppuccin Mocha colour scheme (no
 colors file). Used by the Mocha Islands panel theme (mocha-panel-theme); Mocha Classic uses
-the default style. Based on tools/gen-panel-svg.py from the user's glossy-dock project.
+the default style.
 
 Usage: gen-islands-style.py [style dir]  (default ~/.local/share/plasma/desktoptheme/mocha-islands)
 """
@@ -106,7 +106,8 @@ def main():
         "KPlugin": {"Authors": [{"Name": "akanbaz"}], "Category": "Plasma Theme",
                     "Description": "Graphite capsule panels with a fine rim, for the Mocha Islands panel theme",
                     "EnabledByDefault": True, "Id": "mocha-islands", "License": "GPL-2.0-or-later",
-                    "Name": "Mocha Islands", "Version": "1.0"},
+                    "Name": "Mocha Islands", "Version": "0.1.0", "Website": "https://github.com/akanbaz/mocha-plasma",
+                    "BugReportUrl": "https://github.com/akanbaz/mocha-plasma/issues"},
         "X-Plasma-API": "5.0",
         "FallbackTheme": "default",
     }, indent=4) + "\n")

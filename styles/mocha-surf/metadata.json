@@ -13,7 +13,8 @@
         "License": "GPL-2.0-or-later",
         "Name": "Mocha Surf",
         "Version": "0.1.0",
-        "Website": "https://github.com/akanbaz/mocha-plasma"
+        "Website": "https://github.com/akanbaz/mocha-plasma",
+        "BugReportUrl": "https://github.com/akanbaz/mocha-plasma/issues"
     },
     "X-Plasma-API": "5.0",
     "FallbackTheme": "default"
