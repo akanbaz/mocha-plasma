@@ -22,7 +22,7 @@
 #      each dock keeps its own pins; the dock notices widgets joining its panel; Configure,
 #      Edit Panel and the optional features are available
 #   dragging a pinned icon reorders the pins (skipping a pin whose app is missing); pin
-#   changes the dock makes itself (drag, unpin) survive a Plasma restart
+#   changes the dock makes itself (drag, unpin) survive a Plasma restart (what the docks then show: GPU only)
 #   (GPU only) dragging an open app onto the pins pins it; the right-click menu and window preview open attached to the dock (measured),
 #   "Show open apps" adds and removes slots, "Even out icon sizes" changes drawn sizes, and
 #   a dock moved to another edge keeps its length
@@ -671,15 +671,28 @@ wait "$plasma_pid" 2>/dev/null || true
 plasmashell --no-respawn >>"$work/plasma.log" 2>&1 &
 plasma_pid=$!
 wait_for "plasmashell after the restart" 90 shell "print('up')" || exit 1
-for ((i = 0; i < 80; i++)); do
-    tail -n +"$((log_lines + 1))" "$work/plasma.log" | grep -q "glossydock-slots: $left_id " && break
-    sleep 0.25
-done
-after_restart=$(tail -n +"$((log_lines + 1))" "$work/plasma.log" | grep -oP "glossydock-slots: $left_id \\K.*" | tail -1 || true)
-if [[ "$after_restart" == "System Settings" && "$(read_setting left launchers)" == "$left_saved" ]]; then
-    echo "    unpinned app still gone after the restart; pin order kept"
+pins_now=$(read_setting left launchers)
+if [[ $has_gpu -eq 0 ]]; then
+    # Without a GPU the restarted Plasma's docks never get a first frame (see "Starting a virtual
+    # KWin"), so they never report what they show. What the step is about still holds: the
+    # dock's own write reached the config file, and the new Plasma loaded it.
+    if [[ "$left_saved" != *org.kde.konsole* && "$pins_now" == "$left_saved" ]]; then
+        echo "    unpinned app still gone from the saved pins after the restart; pin order kept"
+        echo "skip: what the docks show after the restart (they get no first frame without a GPU)"
+    else
+        fail "after the restart the left dock's pins are [$pins_now], expected [$left_saved] without Konsole"
+    fi
 else
-    fail "after the restart the left dock shows [$after_restart] with pins [$(read_setting left launchers)], expected [System Settings] and [$left_saved]"
+    for ((i = 0; i < 80; i++)); do
+        tail -n +"$((log_lines + 1))" "$work/plasma.log" | grep -q "glossydock-slots: $left_id " && break
+        sleep 0.25
+    done
+    after_restart=$(tail -n +"$((log_lines + 1))" "$work/plasma.log" | grep -oP "glossydock-slots: $left_id \\K.*" | tail -1 || true)
+    if [[ "$after_restart" == "System Settings" && "$pins_now" == "$left_saved" ]]; then
+        echo "    unpinned app still gone after the restart; pin order kept"
+    else
+        fail "after the restart the left dock shows [$after_restart] with pins [$pins_now], expected [System Settings] and [$left_saved]"
+    fi
 fi
 
 # Removing the widget makes Plasma log about it vanishing; judge errors up to this point.
