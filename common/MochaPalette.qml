@@ -160,11 +160,11 @@ QtObject {
     }
 
     // QML can't watch a file, so look again now and then. QSettings.sync() only re-reads the
-    // file when it changed on disk (one stat, no process started); 3 s with a Mocha Tweaks
-    // profile so its changes show quickly, 30 s without one.
+    // file when it changed on disk (one stat, no process started); 30 s with a Mocha Tweaks
+    // profile so its changes still show, 5 min without one. Startup still reads once.
     property bool _hasProfile: false
     property Timer _stateTimer: Timer {
-        interval: pal._hasProfile ? 3000 : 30000
+        interval: pal._hasProfile ? 30000 : 300000
         running: true
         repeat: true
         triggeredOnStart: true

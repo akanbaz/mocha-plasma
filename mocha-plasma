@@ -3,22 +3,26 @@
 #
 #   mocha-plasma                       choose in a checklist (KDE dialog, or the terminal)
 #   mocha-plasma install clock vpn …   install just these (names from "mocha-plasma list")
+#                                      "calendar" is an alias for "clock"
 #   mocha-plasma install all           every widget, the dock, styles and KWin add-ons (not modules)
 #   mocha-plasma remove vpn …          uninstall these ("remove all" for everything;
 #                                      "remove --purge all" also deletes calendar links and caches)
 #   mocha-plasma modules               opt-in modules that change dotfiles (terminal, wallpaper-sync…);
 #                                      install/remove them by name: removing puts your files back
-#   mocha-plasma install --dry-run …   (also remove, apply) show what would happen, change nothing
+#   mocha-plasma install --dry-run …   (also remove, apply, setup, migrate) show what would happen, change nothing
 #   mocha-plasma apply [config.toml]   set up everything listed in ~/.config/mocha-plasma/config.toml
+#   mocha-plasma setup [preset]        guided looks: desktop-card, surf-bar, surf-grouped, dock, full
+#   mocha-plasma status                what's installed, the active style and switcher, and missing extras
 #   mocha-plasma update                update the ones you have installed (after upgrading)
 #   mocha-plasma list                  what's available and what's installed
 #   mocha-plasma theme macchiato blue  recolour every Mocha widget already on your desktop/panels
 #                                      and installed panel styles (accent "auto" follows the desktop)
 #   mocha-plasma colors mocha mauve    the desktop colour scheme in Catppuccin ("colors off" to undo)
 #   mocha-plasma add-dock              add a Glossy Dock panel to every screen that has none
+#                                      (bottom edge when it is free; otherwise the next free edge)
 #   mocha-plasma switcher set style=previews size=large accent=blue columns=8 title=on
 #                                      options of the Mocha Glass Alt+Tab switcher ("show", "reset")
-#   mocha-plasma migrate [--apply] [--from org.cachyos.mocha]
+#   mocha-plasma migrate [--dry-run] [--apply] [--from org.cachyos.mocha]
 #                                      swap older copies of the widgets on your panels and desktop
 #                                      for these, keeping their settings and places (shows first)
 #
@@ -84,6 +88,46 @@ is_installed() {
 }
 all_names() { widget_names; [ -d "$dock/plasmoid" ] && echo dock; style_names; kwin_names; }
 known()     { [ "$1" = dock ] || is_style "$1" || is_kwin "$1" || is_module "$1" || [ -n "$(widget_file "$1")" ]; }
+canon()     { [ "$1" = calendar ] && echo clock || echo "$1"; }
+category_of() {
+    if [ "$1" = dock ]; then echo Dock
+    elif is_style "$1"; then echo Style
+    elif is_kwin "$1"; then echo KWin
+    elif is_module "$1"; then echo "Module — dotfiles"
+    else echo Widget; fi
+}
+display_name() {
+    if [ "$1" = dock ]; then python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["KPlugin"]["Name"])' "$dock/plasmoid/metadata.json"
+    elif is_style "$1"; then python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["KPlugin"]["Name"])' "$(style_dir "$1")/metadata.json"
+    elif is_kwin "$1"; then python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["KPlugin"]["Name"])' "$(kwin_src "$1")/metadata.json"
+    elif is_module "$1"; then python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["title"])' "$modules_dir/$1/module.json"
+    else
+        local f; f=$(widget_file "$1")
+        [ -n "$f" ] || { echo "$1"; return; }
+        python3 -c 'import json,sys,zipfile; print(json.loads(zipfile.ZipFile(sys.argv[1]).read("metadata.json"))["KPlugin"]["Name"])' "$f"
+    fi
+}
+ini_get() {   # file section key — empty if missing; never talks to Plasma
+    python3 - "$1" "$2" "$3" <<'PY'
+import sys
+path, section, key = sys.argv[1], sys.argv[2], sys.argv[3]
+try:
+    cur = None
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            s = line.strip()
+            if s.startswith("[") and s.endswith("]"):
+                cur = s[1:-1]
+                continue
+            if cur == section and "=" in s and not s.startswith(("#", ";")):
+                k, _, v = s.partition("=")
+                if k.strip() == key:
+                    print(v.strip())
+                    break
+except OSError:
+    pass
+PY
+}
 
 # ---------------------------------------------------------------- install / remove
 # Redraw an installed panel style in a flavour and accent ("auto": the style's own colours),
@@ -97,6 +141,7 @@ recolour_style() {
 }
 
 install_one() {
+    set -- "$(canon "$1")"
     known "$1" || { echo "unknown name: $1 (see: mocha-plasma list, mocha-plasma modules)" >&2; return 1; }
     if is_module "$1"; then
         if [ "$dry_run" = 1 ]; then bash "$modules_dir/$1/install.sh" --dry-run; return; fi
@@ -160,6 +205,7 @@ install_one() {
     esac
 }
 remove_one() {
+    set -- "$(canon "$1")"
     known "$1" || { echo "unknown name: $1 (see: mocha-plasma list, mocha-plasma modules)" >&2; return 1; }
     if is_module "$1"; then
         is_installed "$1" || { echo "module $1 isn't installed"; return 0; }
@@ -187,7 +233,11 @@ remove_one() {
            fi ;;
     esac
 }
-expand() { if [ "${1:-}" = all ]; then all_names; else printf '%s\n' "$@"; fi; }
+expand() {
+    if [ "${1:-}" = all ]; then all_names
+    else local n; for n in "$@"; do canon "$n"; done
+    fi
+}
 # every name is checked before anything is done, so a typo changes nothing
 check_names() {
     local n
@@ -205,35 +255,72 @@ purge_data() {
 }
 
 # ---------------------------------------------------------------- the checklist
-pick() {
-    local args=() chosen name
-    if command -v kdialog >/dev/null && [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]; then
-        for name in $(all_names) $(module_names); do
-            title=$(title "$name")
-            args+=("$name" "$title" "$(is_installed "$name" && echo on || echo off)")
-        done
-        chosen=$(kdialog --title "Mocha for Plasma" --geometry 760x520 \
-                 --checklist "Tick what you want installed. Unticking something installed removes it." "${args[@]}") || exit 0
-        chosen=$(echo "$chosen" | tr -d '"')
-    else
-        echo "Mocha for Plasma: type the numbers you want installed (space-separated), Enter to finish."
-        local i=0 names=()
-        for name in $(all_names) $(module_names); do
-            i=$((i + 1)); names+=("$name")
-            title=$(title "$name")
-            printf '%3d  [%s] %s\n' "$i" "$(is_installed "$name" && echo x || echo ' ')" "$title"
-        done
-        read -r -p "> " nums
-        chosen=""
-        for n in $nums; do [ "$n" -ge 1 ] 2>/dev/null && [ "$n" -le "$i" ] && chosen+=" ${names[$((n - 1))]}"; done
-    fi
+apply_choice() {
+    local chosen=$1 name installed=()
     for name in $(all_names) $(module_names); do
         if [[ " $chosen " == *" $name "* ]]; then
             is_installed "$name" && is_style "$name" || install_one "$name"
+            installed+=("$name")
         elif is_installed "$name"; then
             remove_one "$name"
         fi
     done
+    [ "$dry_run" = 1 ] || print_next_steps "${installed[@]+"${installed[@]}"}"
+}
+pick() {
+    local args=() chosen name
+    if command -v kdialog >/dev/null && [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]; then
+        for name in $(all_names) $(module_names); do
+            args+=("$name" "[$(category_of "$name")] $(display_name "$name") ($name)" "$(is_installed "$name" && echo on || echo off)")
+        done
+        chosen=$(kdialog --title "Mocha for Plasma" --geometry 760x520 \
+                 --checklist "Tick what you want installed. Unticking something installed removes it." "${args[@]}") || exit 0
+        chosen=$(echo "$chosen" | tr -d '"')
+        apply_choice "$chosen"
+        return
+    fi
+    echo "Mocha for Plasma: type numbers to toggle, none to clear, q or Enter to cancel."
+    local i=0 names=() selected=() n nums ans removing=()
+    for name in $(all_names) $(module_names); do
+        i=$((i + 1)); names+=("$name")
+        if is_installed "$name"; then selected+=(1); else selected+=(0); fi
+        printf '%3d  [%s] %-16s %s\n' "$i" "$(is_installed "$name" && echo x || echo ' ')" "$name" "$(display_name "$name")"
+    done
+    read -r -p "> " nums || nums=""
+    case "$nums" in
+        ""|q|Q) echo "No changes made."; return 0 ;;
+        none|None|NONE)
+            for n in "${!selected[@]}"; do selected[$n]=0; done ;;
+        *)
+            for n in $nums; do
+                if [ "$n" -ge 1 ] 2>/dev/null && [ "$n" -le "$i" ]; then
+                    if [ "${selected[$((n - 1))]}" = 1 ]; then selected[$((n - 1))]=0
+                    else selected[$((n - 1))]=1; fi
+                fi
+            done ;;
+    esac
+    chosen=""
+    for n in "${!names[@]}"; do
+        name=${names[$n]}
+        if [ "${selected[$n]}" = 1 ]; then chosen+=" $name"
+        elif is_installed "$name"; then removing+=("$name"); fi
+    done
+    if [ ${#removing[@]} -eq 0 ] && [ "$chosen" = "$(for name in $(all_names) $(module_names); do is_installed "$name" && printf ' %s' "$name"; done)" ]; then
+        echo "No changes made."; return 0
+    fi
+    if [ ${#removing[@]} -gt 0 ]; then
+        echo "These installed items will be removed:"
+        for name in "${removing[@]}"; do
+            if is_module "$name"; then
+                printf '  %s (%s) — module backups will be restored\n' "$name" "$(display_name "$name")"
+            else
+                printf '  %s (%s)\n' "$name" "$(display_name "$name")"
+            fi
+        done
+        read -r -p "Remove them? [y/N] " ans || ans=""
+        case "$ans" in y|Y|yes|YES) ;; *) echo "No changes made."; return 0 ;; esac
+    fi
+    apply_choice "$chosen"
 }
 
 # ---------------------------------------------------------------- recolour
@@ -600,6 +687,323 @@ PY
         else (switcher set "${sw[@]}") || failed=1; fi
     fi
     [ $failed = 0 ] || { echo "apply: some steps failed (above); the rest were done" >&2; return 1; }
+    if [ "$dry_run" != 1 ]; then
+        local done_names=()
+        while read -r key val; do
+            [ "$key" = install ] && done_names+=("$(canon "${val%% *}")")
+        done <<<"$plan"
+        print_next_steps "${done_names[@]+"${done_names[@]}"}"
+    fi
+}
+
+print_next_steps() {
+    local n widgets=0 styles=0 dock=0 switcher=0 layouts=0 wallpaper=0 spice=0 clock=0 weather=0
+    local after_setup=${after_setup:-0} bullets=()
+    [ $# -gt 0 ] || return 0
+    for n in "$@"; do
+        n=$(canon "$n")
+        case "$n" in
+            dock) dock=1 ;;
+            mocha-surf|mocha-islands|glossy-glass) styles=1 ;;
+            switcher) switcher=1 ;;
+            panel-layouts) layouts=1 ;;
+            wallpaper-sync) wallpaper=1 ;;
+            spicetify) spice=1 ;;
+            clock) clock=1; widgets=1 ;;
+            weather) weather=1; widgets=1 ;;
+            springscale) ;;
+            *) is_module "$n" || widgets=1 ;;
+        esac
+    done
+    # setup already placed widgets, applied the style, added the dock and loaded the panel
+    if [ "$after_setup" != 1 ]; then
+        [ $widgets = 0 ] || bullets+=("  • Place widgets: right-click the desktop or a panel → Add Widgets…")
+        [ $styles = 0 ] || bullets+=("  • Activate a panel style: System Settings → Colours & Themes → Plasma Style")
+        [ $dock = 0 ] || bullets+=("  • Add the dock: mocha-plasma add-dock  (or right-click the desktop → Add Panel → Glossy Dock)")
+        [ $layouts = 0 ] || bullets+=("  • Add a Mocha top bar: right-click the desktop → Add Panel → Mocha Surf (or Islands / Surf Grouped)")
+    fi
+    [ $clock = 0 ] || bullets+=("  • Calendar events: right-click Mocha Calendar → Configure → Private links…")
+    [ $weather = 0 ] || bullets+=("  • Weather: right-click Mocha Weather → Configure and pick a place")
+    [ $switcher = 0 ] || bullets+=("  • Enable the switcher: System Settings → Window Management → Task Switcher → Mocha Glass")
+    [ $wallpaper = 0 ] || bullets+=("  • Enable wallpaper-sync: systemctl --user daemon-reload && systemctl --user enable --now mocha-wallpaper-sync.service")
+    [ $spice = 0 ] || bullets+=("  • Apply the Spotify theme: close Spotify, then run  spicetify backup apply")
+    [ ${#bullets[@]} -gt 0 ] || return 0
+    echo
+    echo "Next steps:"
+    printf '%s\n' "${bullets[@]}"
+}
+
+# Read-only doctor: never calls evaluateScript or talks to Plasma.
+status() {
+    local cfg="${XDG_CONFIG_HOME:-$HOME/.config}" n style layout widgets="" docks="" st="" kwin="" mods=""
+    echo "Installed"
+    for n in $(widget_names); do is_installed "$n" && widgets+=" $n"; done
+    is_installed dock && docks=" dock"
+    for n in $(style_names); do is_installed "$n" && st+=" $n"; done
+    for n in $(kwin_names); do is_installed "$n" && kwin+=" $n"; done
+    for n in $(module_names); do is_installed "$n" && mods+=" $n"; done
+    echo "  widgets:${widgets:- none}"
+    echo "  dock:${docks:- none}"
+    echo "  styles:${st:- none}"
+    echo "  KWin add-ons:${kwin:- none}"
+    echo "  modules:${mods:- none}"
+    style=$(ini_get "$cfg/plasmarc" Theme name)
+    layout=$(ini_get "$cfg/kwinrc" TabBox LayoutName)
+    echo "Plasma style: ${style:-unknown}"
+    echo "Alt+Tab switcher: ${layout:-unknown}"
+    echo "Prerequisites"
+    local families=""
+    command -v fc-list >/dev/null 2>&1 && families=$(fc-list : family 2>/dev/null || true)
+    if grep -qi 'JetBrainsMono Nerd' <<<"$families"; then
+        echo "  ✓ JetBrainsMono Nerd Font"
+    else
+        echo "  missing JetBrainsMono Nerd Font — install ttf-jetbrains-mono-nerd"
+    fi
+    if grep -qi 'Noto Color Emoji' <<<"$families"; then
+        echo "  ✓ Noto Color Emoji"
+    else
+        echo "  missing Noto Color Emoji — install noto-fonts-emoji"
+    fi
+    local lib weather_ok=0
+    for lib in /usr/lib /usr/lib/x86_64-linux-gnu /usr/lib64; do
+        if ls "$lib"/qt6/plugins/plasma/weather_ions/*.so >/dev/null 2>&1 \
+            || [ -e "$lib/qt6/plugins/plasma5support/dataengine/plasma_engine_weather.so" ] \
+            || ls "$lib"/qt6/plugins/plasma/dataengine/*weather* >/dev/null 2>&1; then
+            weather_ok=1
+            break
+        fi
+    done
+    if [ "$weather_ok" = 1 ]; then
+        echo "  ✓ Plasma weather sources"
+    else
+        echo "  missing Plasma weather sources — install kdeplasma-addons"
+    fi
+    if python3 -c 'import icalendar, recurring_ical_events' >/dev/null 2>&1; then
+        echo "  ✓ Calendar iCal Python deps"
+    else
+        echo "  missing Calendar iCal Python deps — install python-icalendar and python-recurring-ical-events"
+    fi
+    # pasting needs ydotool and its daemon (ydotoold), which owns /dev/uinput and listens on a socket
+    local ysock="${YDOTOOL_SOCKET:-${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/.ydotool_socket}"
+    if ! command -v ydotool >/dev/null 2>&1; then
+        echo "  missing Clipboard auto-paste — install ydotool"
+    elif [ -S "$ysock" ] || [ -S /tmp/.ydotool_socket ] || pgrep -x ydotoold >/dev/null 2>&1; then
+        echo "  ✓ Clipboard auto-paste"
+    else
+        echo "  missing Clipboard auto-paste — ydotoold isn't running: systemctl --user enable --now ydotool.service"
+    fi
+    if command -v nmcli >/dev/null 2>&1; then
+        echo "  ✓ VPN (nmcli)"
+    else
+        echo "  missing VPN — install networkmanager (nmcli)"
+    fi
+    if [ -d /usr/lib/qt6/qml/org/kde/pipewire ] || [ -d /usr/lib/x86_64-linux-gnu/qt6/qml/org/kde/pipewire ] \
+        || [ -d /usr/lib64/qt6/qml/org/kde/pipewire ]; then
+        echo "  ✓ Dock live previews"
+    else
+        echo "  missing Dock live previews — install kpipewire"
+    fi
+}
+
+setup_list() {
+    cat <<'EOF'
+Guided setups (mocha-plasma setup <preset> [--dry-run]):
+
+  desktop-card   Calendar, Weather and Stats as one stacked glass card on the desktop
+  surf-bar       Mocha Surf top bar with launcher, media, stats, VPN and power
+  surf-grouped   Mocha Surf grouped top bar with a Well behind the right-hand widgets
+  dock           Glossy Dock on every screen that has none
+  full           desktop-card, surf-bar, dock, Catppuccin colours, switcher and Spring Scale
+
+Examples:
+  mocha-plasma setup desktop-card
+  mocha-plasma setup --dry-run full
+EOF
+}
+
+setup_plan() {
+    local preset=$1 appletsrc="${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc"
+    local backup="$state_dir/plasma-org.kde.plasma.desktop-appletsrc.<timestamp>"
+    local planned_surf=${2:-0}
+    case "$preset" in
+        desktop-card)
+            echo "would install clock weather stats"
+            echo "would back up $appletsrc to $backup"
+            echo "would place clock (railPosition=top), weather (middle), stats (bottom) edge-to-edge on the primary desktop"
+            ;;
+        surf-bar)
+            echo "would install launcher media stats vpn power panel-layouts mocha-surf"
+            echo "would make mocha-surf the panel style"
+            echo "would load template io.github.akanbaz.mocha.panel.surf (adds a panel; existing panels stay)"
+            ;;
+        surf-grouped)
+            echo "would install launcher media well stats vpn power panel-layouts mocha-surf"
+            echo "would make mocha-surf the panel style"
+            echo "would load template io.github.akanbaz.mocha.panel.surf-grouped (adds a panel; existing panels stay)"
+            ;;
+        dock)
+            echo "would install dock"
+            if [ "$planned_surf" != 1 ] && ! is_installed mocha-surf && ! is_installed glossy-glass; then
+                echo "would install glossy-glass"
+            fi
+            echo "would run add-dock"
+            ;;
+        full)
+            setup_plan desktop-card
+            setup_plan surf-bar
+            setup_plan dock 1
+            echo "would set the colour scheme: mocha mauve"
+            echo "would install switcher springscale"
+            ;;
+    esac
+}
+
+place_desktop_card() {
+    local appletsrc="${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc"
+    local backup
+    backup="$state_dir/plasma-org.kde.plasma.desktop-appletsrc.$(date +%Y%m%d-%H%M%S)"
+    mkdir -p "$state_dir"
+    if [ -f "$appletsrc" ]; then
+        cp -a "$appletsrc" "$backup" && echo "backed up $appletsrc to $backup"
+    else
+        echo "no appletsrc at $appletsrc yet (nothing to back up)"
+    fi
+    local placed
+    placed=$(qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "
+        var ds = desktops(), d = ds[0], i;
+        for (i = 0; i < ds.length; ++i) { if (ds[i].screen == 0) { d = ds[i]; break; } }
+        var stacked = [];
+        if (d) {
+            d.widgets().forEach(function (w) {
+                var t = w.type.replace('$prefix.', '');
+                if (['clock', 'weather', 'stats'].indexOf(t) < 0) return;
+                w.currentConfigGroup = ['General'];
+                var r = String(w.readConfig('railPosition', ''));
+                if (r == 'top' || r == 'middle' || r == 'bottom') stacked.push(t);
+            });
+        }
+        if (!d) { print('no desktop containment\\n'); }
+        else if (stacked.length) {
+            print('the desktop already has a stacked card (' + stacked.join(', ') + '): left as it is\\n');
+        }
+        else {
+            var x = 40, y = 40, w = 306, added = 0, failed = [];
+            var specs = [['clock', 'top', 340], ['weather', 'middle', 220], ['stats', 'bottom', 120]];
+            specs.forEach(function (s) {
+                var n = d.addWidget('$prefix.' + s[0], x, y, w, s[2]);
+                if (!n) { failed.push(s[0]); y += s[2]; return; }
+                n.currentConfigGroup = ['General'];
+                n.writeConfig('railPosition', s[1]);
+                added++;
+                y += s[2];
+            });
+            if (failed.length) {
+                print('could not add: ' + failed.join(', ') + ' (placed ' + added + ' of ' + specs.length + ')\\n');
+            } else {
+                print('placed the stacked card (' + added + ' widgets)\\n');
+            }
+        }") || { echo "setup: couldn't place the desktop card (is Plasma running?)" >&2; return 1; }
+    [ -z "$placed" ] || printf '%s\n' "$placed"
+    case "$placed" in
+        *"could not add"*|*"no desktop containment"*)
+            echo "setup: couldn't place the desktop card" >&2
+            return 1
+            ;;
+    esac
+    echo "Configure Weather's place and Calendar's links from each widget's settings."
+}
+
+setup_seen=""
+setup_install() {
+    case " $setup_seen " in *" $1 "*) return 0 ;; esac
+    setup_seen+=" $1"
+    install_one "$1"
+}
+
+setup_run() {
+    local preset=$1 n
+    case "$preset" in
+        desktop-card)
+            for n in clock weather stats; do setup_install "$n"; done
+            place_desktop_card
+            ;;
+        surf-bar)
+            for n in launcher media stats vpn power panel-layouts mocha-surf; do setup_install "$n"; done
+            plasma-apply-desktoptheme mocha-surf >/dev/null 2>&1 && echo "panel style: mocha-surf" \
+                || echo "setup: couldn't make mocha-surf the panel style (is Plasma running?)" >&2
+            qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
+                "loadTemplate('io.github.akanbaz.mocha.panel.surf')" \
+                || { echo "setup: couldn't load the Surf panel template (is Plasma running?)" >&2; return 1; }
+            ;;
+        surf-grouped)
+            for n in launcher media well stats vpn power panel-layouts mocha-surf; do setup_install "$n"; done
+            plasma-apply-desktoptheme mocha-surf >/dev/null 2>&1 && echo "panel style: mocha-surf" \
+                || echo "setup: couldn't make mocha-surf the panel style (is Plasma running?)" >&2
+            qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
+                "loadTemplate('io.github.akanbaz.mocha.panel.surf-grouped')" \
+                || { echo "setup: couldn't load the Surf Grouped panel template (is Plasma running?)" >&2; return 1; }
+            ;;
+        dock)
+            if ! is_installed mocha-surf && ! is_installed glossy-glass; then setup_install glossy-glass; fi
+            "$dock/install.sh" --no-style --add-dock | { grep -E '^(screen|note:)' || true; }
+            echo "installed or updated the Glossy Dock"
+            ;;
+        full)
+            setup_run desktop-card
+            setup_run surf-bar
+            setup_run dock
+            colors mocha mauve || echo "setup: couldn't set the colour scheme (is Plasma running?)" >&2
+            setup_install switcher
+            setup_install springscale
+            ;;
+    esac
+}
+
+setup() {
+    local preset="${1:-}" choice
+    if [ -z "$preset" ]; then
+        setup_list
+        if [ -t 0 ]; then
+            echo
+            echo "Type a number to run a preset, or Enter to cancel."
+            echo "  1  desktop-card"
+            echo "  2  surf-bar"
+            echo "  3  surf-grouped"
+            echo "  4  dock"
+            echo "  5  full"
+            read -r -p "> " choice || choice=""
+            case "$choice" in
+                "") echo "No changes made."; return 0 ;;
+                1) preset=desktop-card ;;
+                2) preset=surf-bar ;;
+                3) preset=surf-grouped ;;
+                4) preset=dock ;;
+                5) preset=full ;;
+                *) echo "unknown preset: $choice" >&2; exit 2 ;;
+            esac
+        else
+            return 0
+        fi
+    fi
+    case "$preset" in
+        desktop-card|surf-bar|surf-grouped|dock|full) ;;
+        *) echo "unknown preset: $preset (try: mocha-plasma setup)" >&2; exit 2 ;;
+    esac
+    if [ "$dry_run" = 1 ]; then
+        echo "setup $preset (dry-run)"
+        setup_plan "$preset"
+        return 0
+    fi
+    setup_run "$preset"
+    echo "Your existing panels were left as they are. Remove or move the stock bottom panel if you want the dock there."
+    after_setup=1
+    case "$preset" in
+        desktop-card) print_next_steps clock weather stats ;;
+        surf-bar) print_next_steps launcher media stats vpn power mocha-surf panel-layouts ;;
+        surf-grouped) print_next_steps launcher media well stats vpn power mocha-surf panel-layouts ;;
+        dock) print_next_steps dock glossy-glass ;;
+        full) print_next_steps clock weather stats launcher media vpn power mocha-surf dock panel-layouts switcher springscale ;;
+    esac
 }
 
 dry_run=0
@@ -617,7 +1021,12 @@ case "${1:-pick}" in
     pick) pick ;;
     install) shift; [ $# -gt 0 ] || { echo "install what? see: mocha-plasma list" >&2; exit 1; }
              check_names "$@"
-             for n in $(expand "$@"); do install_one "$n"; done ;;
+             for n in $(expand "$@"); do install_one "$n"; done
+             if [ "$dry_run" != 1 ]; then
+                 installed_now=()
+                 for n in $(expand "$@"); do installed_now+=("$n"); done
+                 print_next_steps "${installed_now[@]+"${installed_now[@]}"}"
+             fi ;;
     update) for n in $(all_names); do
                 if [ "$n" = dock ]; then [ -d "$user_widgets/$dock_id" ] && install_one dock
                 elif is_style "$n"; then [ -e "$user_styles/$n/.mocha-plasma" ] && install_one "$n"
@@ -632,15 +1041,22 @@ case "${1:-pick}" in
              [ "${1:-}" != all ] || for n in $(installed_modules); do remove_one "$n"; done
              [ $purge = 1 ] && purge_data; true ;;
     list) for n in $(all_names); do
-              printf '%-14s %s %s\n' "$n" "$(is_installed "$n" && echo '✓  ' || echo '   ')" "$(title "$n")"
+              printf '%-16s %s %s\n' "$n" "$(is_installed "$n" && echo '✓  ' || echo '   ')" "$(display_name "$n")"
+          done
+          echo
+          echo "Modules (opt-in)"
+          for n in $(module_names); do
+              printf '%-16s %s %s\n' "$n" "$(is_installed "$n" && echo '✓  ' || echo '   ')" "$(display_name "$n")"
           done ;;
     modules) modules_list ;;
     apply) shift; apply "$@" ;;
+    setup) shift; setup "$@" ;;
+    status) status ;;
     theme) shift; theme "$@" ;;
     migrate) shift; migrate "$@" ;;
     switcher) shift; switcher "$@" ;;
     colors|colours) shift; colors "$@" ;;
-    add-dock) "$dock/install.sh" --no-style --add-dock | { grep -E '^screen' || true; } ;;
-    -h|--help|help) sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//' ;;
+    add-dock) "$dock/install.sh" --no-style --add-dock | { grep -E '^(screen|note:)' || true; } ;;
+    -h|--help|help) awk 'NR==1 { next } /^set -euo pipefail$/ { exit } { sub(/^# ?/, ""); print }' "$0" ;;
     *) echo "unknown command: $1 (try: mocha-plasma help)" >&2; exit 1 ;;
 esac

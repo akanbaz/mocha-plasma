@@ -7,6 +7,7 @@
     ping for latency).
 */
 import QtQuick
+import QtQml
 import QtQuick.Layouts
 import QtQuick.Effects
 import QtQuick.Controls as QQC2
@@ -97,9 +98,93 @@ PlasmoidItem {
             run("list");
         }
     }
+
+    // plasma-nm is optional (CI's Plasma container does not ship it). Probe at runtime
+    // so a missing module never becomes a top-level import crash.
+    property var nmHolder: null
+    property var nmStatus: null
+    property var nmEnabled: null
+    property var nmHandler: null
+    property bool nmAttached: false
+    function probeNetworkManagement() {
+        if (nmAttached) {
+            return;
+        }
+        try {
+            const holder = Qt.createQmlObject(
+                "import QtQuick\n"
+                + "import org.kde.plasma.networkmanagement\n"
+                + "QtObject {\n"
+                + "    property QtObject status: NetworkStatus {}\n"
+                + "    property QtObject enabled: EnabledConnections {}\n"
+                + "    property QtObject handler: Handler {}\n"
+                + "}\n",
+                root, "mochaNmProbe");
+            nmHolder = holder;
+            nmStatus = holder.status;
+            nmEnabled = holder.enabled;
+            nmHandler = holder.handler;
+            nmAttached = !!(nmStatus || nmEnabled || nmHandler);
+        } catch (e) {
+            nmHolder = null;
+            nmStatus = null;
+            nmEnabled = null;
+            nmHandler = null;
+            nmAttached = false;
+        }
+    }
+    function scheduleNmRefresh() {
+        nmDebounce.restart();
+    }
     Timer {
-        interval: (root.status.state === "connecting" || root.pending) ? 1000
-                : root.cardOpen ? 3000 : Plasmoid.configuration.interval
+        id: nmDebounce
+        interval: 250
+        onTriggered: root.refresh()
+    }
+    Connections {
+        target: root.nmStatus
+        enabled: root.nmStatus !== null
+        function onActiveConnectionsChanged() { root.scheduleNmRefresh() }
+        function onConnectivityChanged() { root.scheduleNmRefresh() }
+    }
+    Connections {
+        target: root.nmEnabled
+        enabled: root.nmEnabled !== null
+        function onNetworkingEnabled() { root.scheduleNmRefresh() }
+        function onWirelessEnabled() { root.scheduleNmRefresh() }
+    }
+    Connections {
+        target: root.nmHandler
+        enabled: root.nmHandler !== null
+        function onConnectionActivationFailed() { root.scheduleNmRefresh() }
+        function onHotspotActiveChanged() { root.scheduleNmRefresh() }
+    }
+    Component.onCompleted: probeNetworkManagement()
+    Component.onDestruction: {
+        nmDebounce.stop();
+        nmStatus = null;
+        nmEnabled = null;
+        nmHandler = null;
+        if (nmHolder) {
+            nmHolder.destroy();
+            nmHolder = null;
+        }
+        nmAttached = false;
+    }
+
+    readonly property int pollMs: {
+        if (root.connecting) {
+            return 1000;
+        }
+        if (root.cardOpen) {
+            return 3000;
+        }
+        const cfg = Plasmoid.configuration.interval;
+        // With a live NM listener, idle checks are only a safety net.
+        return root.nmAttached ? Math.max(cfg, 60000) : cfg;
+    }
+    Timer {
+        interval: root.pollMs
         running: true
         repeat: true
         triggeredOnStart: true

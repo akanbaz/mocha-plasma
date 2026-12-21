@@ -53,9 +53,13 @@ All widgets use **JetBrainsMono Nerd Font** for icons (`ttf-jetbrains-mono-nerd`
 
 ```bash
 git clone https://github.com/akanbaz/mocha-plasma
-cd mocha-plasma/packaging/aur && makepkg -si     # pulls in what the widgets need
+cd mocha-plasma/packaging/aur && makepkg -si     # runtime deps; optional extras are optdepends
 mocha-plasma                                      # tick what you want
 ```
+
+`makepkg -si` installs the required packages. Optional extras such as `kdeplasma-addons` (weather),
+`python-icalendar` (calendar events) and `ydotool` (clipboard paste) are listed as `optdepends` and
+are not pulled in automatically. `mocha-plasma status` reports which of those are missing.
 
 Then right-click the desktop or a panel → **Add Widgets…** to place them. To set up a whole desktop
 from one file instead, see [Your setup in one file](#your-setup-in-one-file).
@@ -110,9 +114,11 @@ remove it. Everything goes into your home folder, so no root is needed.
 
 ```text
 mocha-plasma                       checklist (KDE dialog, or in the terminal)
-mocha-plasma install clock vpn     install just these
+mocha-plasma install clock vpn     install just these (`calendar` is an alias for `clock`)
 mocha-plasma remove vpn            uninstall (remove --purge … also deletes calendar links and caches)
-mocha-plasma list                  what's available, ✓ = installed
+mocha-plasma list                  what's available, ✓ = installed (CLI id and display name)
+mocha-plasma status                what's installed, the active style and switcher, missing extras
+mocha-plasma setup                 guided looks: desktop-card, surf-bar, surf-grouped, dock, full
 mocha-plasma update                update what you installed
 mocha-plasma theme macchiato blue  recolour every Mocha widget you've placed
 mocha-plasma add-dock              add a Glossy Dock to every screen that has none
@@ -122,10 +128,25 @@ mocha-plasma modules               the opt-in modules, ✓ = installed
 mocha-plasma apply                 set up everything in ~/.config/mocha-plasma/config.toml
 ```
 
-Add `--dry-run` to `install`, `remove` or `apply` to see what would change without changing anything.
+Add `--dry-run` to `install`, `remove`, `apply`, `setup` or `migrate` to see what would change without changing anything.
 
 Installing a widget doesn't put it anywhere: right-click the desktop or a panel → **Add Widgets…** and
 place the ones you want. Panel styles are chosen in **System Settings → Colours & Themes → Plasma Style**.
+`mocha-plasma add-dock` puts the dock on the bottom edge when that edge is free; if Plasma's default
+panel already occupies the bottom, the dock goes on the next free edge and the command prints a note.
+
+### Guided setup
+
+`mocha-plasma setup` lists the presets. `mocha-plasma setup desktop-card` (or `surf-bar`, `surf-grouped`,
+`dock`, `full`) installs the pieces and places them. Existing stock panels are never deleted or replaced.
+`mocha-plasma setup --dry-run full` prints every step and changes nothing. After the stacked card is
+placed, pick a Weather place and add Calendar links from each widget's settings.
+
+### Status
+
+`mocha-plasma status` is read-only: installed widgets, dock, styles, KWin add-ons and modules; the
+active Plasma style and Alt+Tab switcher; and optional extras (Nerd Font, emoji, weather sources,
+iCal Python packages, clipboard paste, VPN, dock live previews) with a hint when something is missing.
 
 ### Your setup in one file
 
@@ -166,7 +187,7 @@ Nothing in this project runs them for you.
 ### Coming from older copies of the widgets
 
 If your panels use older copies of these widgets under another id (cachyos-rice shipped them as
-`org.cachyos.mocha*`), `mocha-plasma migrate` lists what it would swap; `mocha-plasma migrate --apply`
+`org.cachyos.mocha*`), `mocha-plasma migrate` (or `migrate --dry-run`) lists what it would swap; `mocha-plasma migrate --apply`
 replaces each one in the same panel slot or desktop spot with the same settings and shortcut, and saves what
 it replaced in `~/.local/state/mocha-plasma/`. System tray items (the clipboard) are swapped too; their
 settings and shortcut apply after you next log in. An old Agenda card becomes a Calendar card grouped by day.
@@ -223,6 +244,23 @@ from there to the end of the panel's widgets. Turn on VPN's "no pill while off" 
 Calendar, Weather and Stats have a **Stack position** setting (On its own / Top / Middle / Bottom).
 Place them edge to edge on the desktop, one above another, and give each its position:
 they join into a single glass card with rounded outer corners and a thin line between sections.
+`mocha-plasma setup desktop-card` places that stack for you.
+
+## Reproduce the screenshots
+
+The pictures at the top of this page are the stacked desktop card and a Mocha Surf top bar:
+
+```bash
+mocha-plasma setup --dry-run full          # see every step first
+mocha-plasma setup desktop-card            # Calendar, Weather, Stats as one glass card
+mocha-plasma setup surf-bar                # Mocha Surf top bar; existing panels stay
+mocha-plasma colors mocha mauve
+```
+
+Or apply the screenshot recipe in [`config.example.toml`](config.example.toml), then place the card
+and the Surf bar (`setup desktop-card` / `setup surf-bar`, or Add Widgets / Add Panel). Pick a
+Weather place and add Calendar links so those cards fill in. If the dock should sit on the bottom,
+remove or move Plasma's default bottom panel, then run `mocha-plasma add-dock`.
 
 ## Building the .plasmoid files
 

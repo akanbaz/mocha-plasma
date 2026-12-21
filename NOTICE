@@ -36,3 +36,15 @@ KDE Breeze colour scheme
 Glossy Dock
   dock/ was imported from https://github.com/akanbaz/glossy-dock at commit d5a3644
   (same author, same licence). Its earlier history stays in that repository.
+
+Catppuccin for Spicetify
+  Used in: modules/spicetify (opt-in download at install time; not bundled)
+  Source:  https://github.com/catppuccin/spicetify
+  Licence: MIT
+  Copyright (c) Catppuccin
+
+EasyEffects Presets
+  Used in: modules/easyeffects (opt-in download at install time; not bundled)
+  Source:  https://github.com/JackHack96/EasyEffects-Presets
+  Licence: MIT
+  Copyright (c) JackHack96 and contributors

@@ -56,7 +56,7 @@ def main() -> int:
         return 1
     args = plan(cfg)
     if args:
-        subprocess.call(["kscreen-doctor", *args])
+        return subprocess.call(["kscreen-doctor", *args])
     return 0
 
 

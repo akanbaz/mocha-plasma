@@ -5,9 +5,18 @@
 # clipboard popup), then sends Ctrl+V, or Ctrl+Shift+V in terminals.
 # Needs ydotoold (systemctl --user enable --now ydotool.service). KWin answers over D-Bus
 # (kwin-ask.py, with python-gobject; without it, through the user journal).
+# Copying to the clipboard is the widget's job; this helper only sends the paste keys.
+# Missing or failing ydotool exits non-zero and prints a machine-detectable line on stderr:
+#   mocha-paste: ydotool missing
+#   mocha-paste: ydotool failed
 set -u
 
 here="$(dirname "$(readlink -f "$0")")"
+
+if ! command -v ydotool >/dev/null 2>&1; then
+    printf 'mocha-paste: ydotool missing\n' >&2
+    exit 127
+fi
 
 # Print the resource class of the active window (empty if KWin doesn't answer).
 active_class() { python3 "$here/kwin-ask.py" "$here/active-class.js" 0.5 2>/dev/null; }
@@ -35,4 +44,11 @@ case "${cls,,}" in
         keys="29:1 $v:1 $v:0 29:0" ;;
 esac
 
-exec ydotool key $keys
+# keys is a space-separated list of ydotool key specs built above
+# shellcheck disable=SC2086
+ydotool key $keys
+rc=$?
+if [ "$rc" -ne 0 ]; then
+    printf 'mocha-paste: ydotool failed\n' >&2
+    exit "$rc"
+fi

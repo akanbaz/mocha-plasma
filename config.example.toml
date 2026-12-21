@@ -8,22 +8,34 @@
 # Names come from "mocha-plasma list" (widgets, dock, panel styles, KWin add-ons) and
 # "mocha-plasma modules" (modules change dotfiles; each backs up what it replaces, and
 # "mocha-plasma remove <module>" puts the originals back).
+#
+# Screenshot look (the README pictures):
+#   mocha-surf panels, Catppuccin colours, the panel-layouts templates, a Surf top bar
+#   (launcher, media, stats, VPN, power) and the stacked Calendar / Weather / Stats card.
+# After apply: mocha-plasma setup desktop-card   places the stacked card
+#              mocha-plasma setup surf-bar      loads the Surf top bar (or Add Panel)
+#              right-click Weather → pick a place; Calendar → Private links for events.
 
 # Catppuccin flavour (frappe, macchiato, mocha) and accent (or "auto" to follow the desktop's)
 flavour = "mocha"
 accent = "mauve"
 
 # what to install: widgets, "dock", panel styles, "springscale", "switcher"
-install = ["clock", "stats", "weather", "media", "dock", "mocha-surf", "springscale", "switcher"]
+# "calendar" is accepted as an alias for "clock"
+install = [
+    "clock", "weather", "stats",                 # stacked desktop card
+    "launcher", "media", "vpn", "power",         # Surf top bar
+    "dock", "mocha-surf", "springscale", "switcher",
+]
 
 # opt-in modules (they replace files in your home folder; originals are backed up)
-modules = []                  # e.g. ["panel-layouts", "terminal", "wallpaper-sync", "spicetify", "easyeffects"]
+modules = ["panel-layouts"]   # Mocha Islands / Surf / Surf Grouped in Add Panel; never touches existing panels
 
 # make a panel style the active one ("" or no line: keep yours)
-style = ""
+style = "mocha-surf"
 
 # also set the desktop colour scheme (and Kvantum, if its Catppuccin theme is installed)
-colors = false
+colors = true
 
 # Mocha Glass Alt+Tab switcher options (needs "switcher" in install)
 [switcher]

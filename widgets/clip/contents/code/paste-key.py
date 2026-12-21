@@ -24,7 +24,8 @@ class RuleNames(ctypes.Structure):
 def active_layout():
     """(layout, variant) Plasma is using now, from kxkbrc and the keyboard D-Bus service."""
     rc = configparser.ConfigParser(interpolation=None, strict=False)
-    rc.read(os.path.expanduser("~/.config/kxkbrc"))
+    config_home = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    rc.read(os.path.join(config_home, "kxkbrc"))
     if not rc.getboolean("Layout", "Use", fallback=False):
         return None, None   # Plasma isn't managing layouts: let xkbcommon use the system default
     layouts = rc.get("Layout", "LayoutList", fallback="").split(",")

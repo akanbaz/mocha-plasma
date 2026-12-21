@@ -121,4 +121,23 @@ pass "pre-existing file backed up, preserved on re-install, and restored byte-fo
 PYTHONDONTWRITEBYTECODE=1 python3 "${SCRIPT_DIR}/test_wallpaper_sync.py" -v
 pass "wallpaper sync logic tests"
 
+# 10. Editing a managed file and re-running install.sh keeps a copy under edited/wallpaper-sync.
+setup_env "case-edits"
+BIN_DST="${HOME}/.local/bin/mocha-wallpaper-sync"
+bash "${SCRIPT_DIR}/install.sh" >/dev/null
+printf '# my tweak\n' >> "$BIN_DST"
+out=$(bash "${SCRIPT_DIR}/install.sh")
+[[ $out == *"kept your edited $BIN_DST"* ]] || fail "update did not report keeping the edit"
+saved=""
+for f in "$XDG_STATE_HOME/mocha-plasma/edited/wallpaper-sync"/*mocha-wallpaper-sync.*; do
+    [ -f "$f" ] || continue
+    saved=$f
+    break
+done
+[ -n "$saved" ] && grep -q '# my tweak' "$saved" || fail "edited file not kept under edited/wallpaper-sync"
+cmp -s "${SCRIPT_DIR}/mocha_wallpaper_sync.py" "$BIN_DST" || fail "update did not refresh the managed script"
+bash "${SCRIPT_DIR}/uninstall.sh" >/dev/null
+[ -f "$saved" ] || fail "uninstall deleted the kept edit"
+pass "an update keeps a copy of a file you edited, and uninstall leaves it"
+
 printf 'All wallpaper-sync module tests passed.\n'

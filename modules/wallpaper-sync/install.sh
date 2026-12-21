@@ -29,8 +29,18 @@ done
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
 MODULE_STATE_DIR="${STATE_HOME}/mocha-plasma/modules/${MODULE_ID}"
+state_dir="$MODULE_STATE_DIR"
 MANIFEST_FILE="${MODULE_STATE_DIR}/manifest.tsv"
 BACKUP_DIR="${MODULE_STATE_DIR}/backup"
+
+note() { printf '%s\n' "$*"; }
+
+keep_edits() {   # an update keeps a copy of a file you changed since it was installed (outside the record)
+    [ -f "$2" ] && ! cmp -s "$1" "$2" || return 0
+    local key=${2#/} saved_dir="${state_dir%/modules/*}/edited/${state_dir##*/}"
+    mkdir -p "$saved_dir" && cp -L "$2" "$saved_dir/${key//\//__}.$(date +%Y%m%d-%H%M%S)" \
+        && note "kept your edited $2 in $saved_dir"
+}
 
 BIN_SRC="${SCRIPT_DIR}/mocha_wallpaper_sync.py"
 BIN_DST="${HOME}/.local/bin/mocha-wallpaper-sync"
@@ -67,6 +77,7 @@ install_managed_file() {
             printf '[dry-run] update (already managed): %s\n' "$dst"
             return 0
         fi
+        keep_edits "$src" "$dst"
         mkdir -p "$(dirname "$dst")"
         install -m "$mode" "$src" "$dst"
         printf 'updated: %s\n' "$dst"

@@ -17,6 +17,8 @@ PlasmoidItem {
     preferredRepresentation: fullRepresentation
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
     readonly property bool inPanel: Plasmoid.formFactor === PlasmaCore.Types.Horizontal
+    property var wellRep: null
+    onInPanelChanged: if (!inPanel && wellRep) wellRep.unhookSiblings()
 
     MochaPalette {
         id: pal
@@ -34,6 +36,7 @@ PlasmoidItem {
         // how far the panel's widgets reach to our right, in our own coordinates
         property real reach: 0
         property Item row: null
+        property var hooked: []
         function findRow() {
             // the panel lays its widgets out in one row: the nearest ancestor holding us
             // and at least two other widgets
@@ -43,6 +46,41 @@ PlasmoidItem {
                 }
             }
             return null;
+        }
+        function schedule() {
+            geomDebounce.restart();
+        }
+        function unhookSiblings() {
+            for (let i = 0; i < hooked.length; i++) {
+                const c = hooked[i];
+                if (!c) {
+                    continue;
+                }
+                try { c.xChanged.disconnect(rep.schedule); } catch (e) {}
+                try { c.widthChanged.disconnect(rep.schedule); } catch (e) {}
+                try { c.visibleChanged.disconnect(rep.schedule); } catch (e) {}
+            }
+            hooked = [];
+        }
+        function hookSiblings() {
+            unhookSiblings();
+            if (!root.inPanel) {
+                return;
+            }
+            if (!row) {
+                row = findRow();
+            }
+            if (!row) {
+                return;
+            }
+            const kids = row.children;
+            for (let i = 0; i < kids.length; i++) {
+                const c = kids[i];
+                c.xChanged.connect(rep.schedule);
+                c.widthChanged.connect(rep.schedule);
+                c.visibleChanged.connect(rep.schedule);
+                hooked.push(c);
+            }
         }
         function measure() {
             if (!row) {
@@ -61,16 +99,58 @@ PlasmoidItem {
             }
             reach = Math.max(0, right - rep.mapToItem(row, 0, 0).x);
         }
-        // Widgets grow, hide and appear without telling us, and QML can't watch a sibling's
-        // geometry generically: look again once a second (a few dozen property reads).
         Timer {
-            interval: 1000
+            id: geomDebounce
+            interval: 50
+            onTriggered: rep.measure()
+        }
+        Connections {
+            target: rep.row
+            enabled: root.inPanel && rep.row !== null
+            function onChildrenChanged() {
+                rep.hookSiblings();
+                rep.schedule();
+            }
+        }
+        Connections {
+            target: root
+            function onInPanelChanged() {
+                if (root.inPanel) {
+                    rep.row = rep.findRow();
+                    rep.hookSiblings();
+                    rep.measure();
+                } else {
+                    geomDebounce.stop();
+                    rep.unhookSiblings();
+                    rep.reach = 0;
+                }
+            }
+        }
+        // Safety net: siblings can still move without a signal we hooked (late layout).
+        Timer {
+            interval: 10000
             running: root.inPanel && rep.visible
             repeat: true
             triggeredOnStart: true
-            onTriggered: rep.measure()
+            onTriggered: {
+                if (!rep.row) {
+                    rep.row = rep.findRow();
+                }
+                rep.hookSiblings();
+                rep.measure();
+            }
         }
-        onWidthChanged: measure()
+        onWidthChanged: if (root.inPanel) schedule()
+        Component.onCompleted: {
+            root.wellRep = rep;
+            if (!root.inPanel) {
+                return;
+            }
+            row = findRow();
+            hookSiblings();
+            measure();
+        }
+        Component.onDestruction: unhookSiblings()
 
         Rectangle {
             visible: root.inPanel && rep.reach > 0

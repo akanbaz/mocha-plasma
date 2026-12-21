@@ -6,7 +6,6 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
-import QtQuick.Effects
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasma5support as P5Support
@@ -93,14 +92,6 @@ PlasmoidItem {
         ColumnLayout {
             id: col
             anchors.fill: parent
-            layer.enabled: true
-            layer.effect: MultiEffect {
-                shadowEnabled: true
-                shadowBlur: 0.8
-                shadowColor: Qt.rgba(0, 0, 0, 0.75)
-                shadowVerticalOffset: 1
-                shadowHorizontalOffset: 0
-            }
             anchors.margins: Kirigami.Units.largeSpacing
             spacing: Kirigami.Units.largeSpacing
 

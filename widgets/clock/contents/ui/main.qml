@@ -5,7 +5,6 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
-import QtQuick.Effects
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.kirigami as Kirigami
@@ -34,22 +33,63 @@ PlasmoidItem {
     preferredRepresentation: fullRepresentation
 
     property date now: new Date()
+    readonly property bool showSeconds: !!Plasmoid.configuration.showSeconds
 
-    // tick exactly on the second boundary so the clock never lags
+    function dayKey(d) {
+        const m = d.getMonth() + 1;
+        const day = d.getDate();
+        return d.getFullYear() + "-" + (m < 10 ? "0" : "") + m + "-" + (day < 10 ? "0" : "") + day;
+    }
+    // changes only at midnight, so the 42-cell month grid does not rebind isToday every tick
+    readonly property string todayKey: dayKey(now)
+    readonly property date todayDate: new Date(now.getFullYear(), now.getMonth(), now.getDate())
+
+    // with seconds: tick on the second boundary; otherwise wake once a minute
     Timer {
-        interval: 1000 - (new Date()).getMilliseconds()
+        id: clockTimer
+        interval: 1000
         running: true
         repeat: true
-        onTriggered: { root.now = new Date(); interval = 1000 - root.now.getMilliseconds(); }
+        function realign() {
+            const d = new Date();
+            root.now = d;
+            if (root.showSeconds) {
+                interval = 1000 - d.getMilliseconds();
+            } else {
+                interval = 60000 - (d.getSeconds() * 1000 + d.getMilliseconds()) + 20;
+            }
+            restart();
+        }
+        onTriggered: realign()
+        Component.onCompleted: realign()
     }
+    onShowSecondsChanged: clockTimer.realign()
 
     readonly property string timeFormat: (Plasmoid.configuration.use24h ? "HH:mm" : "h:mm")
-                                         + (Plasmoid.configuration.showSeconds ? ":ss" : "")
+                                         + (root.showSeconds ? ":ss" : "")
 
     // ---- Google Calendar (private iCal link, see contents/code/mocha-ical) ----
     property var events: []
     property string eventsError: ""
     property int requestSeq: 0
+    // pause the 15-min helper when mocha-ical reports no-link (no private or public feeds)
+    property bool icalIdle: false
+    readonly property bool eventsEnabled: Plasmoid.configuration.maxEvents > 0
+    readonly property string calendarNote: {
+        if (!root.eventsEnabled) {
+            return "";
+        }
+        if (root.eventsError === "no-link") {
+            return "Configure → Private links";
+        }
+        if (root.eventsError === "offline") {
+            return "Calendar offline — showing cached events";
+        }
+        if (root.eventsError === "error") {
+            return "Could not read calendar events";
+        }
+        return root.eventsError;
+    }
     P5Support.DataSource {
         id: ical
         engine: "executable"
@@ -61,27 +101,46 @@ PlasmoidItem {
                 if (r.ok || r.events) {
                     root.events = r.events || [];
                     root.eventsError = r.stale ? "offline" : "";
+                    root.icalIdle = false;
                 } else {
                     root.events = [];
                     root.eventsError = r.error || "error";
+                    // no-link means private links and public URLs are both empty
+                    root.icalIdle = root.eventsError === "no-link";
                 }
             } catch (e) {
                 root.eventsError = "error";
+                root.icalIdle = false;
             }
         }
     }
     function refreshEvents() {
+        if (!root.eventsEnabled) {
+            root.events = [];
+            root.eventsError = "";
+            root.icalIdle = false;
+            return;
+        }
+        icalIdle = false;
         requestSeq++;
         ical.connectSource(root.codeCmd("mocha-ical") + " " + Math.max(1, Plasmoid.configuration.eventDays) + " "
                          + Plasmoid.configuration.maxEvents + " # " + requestSeq);
     }
     Component.onCompleted: refreshEvents()
-    // Mocha Tweaks bumps linkVersion after saving a new link: refresh at once
+    // Configure bumps linkVersion after editing links or clicking Refresh: refresh at once
     readonly property int linkVersion: Plasmoid.configuration.linkVersion
     onLinkVersionChanged: refreshEvents()
     readonly property int maxEvents: Plasmoid.configuration.maxEvents
     onMaxEventsChanged: refreshEvents()
-    Timer { interval: 15 * 60 * 1000; running: true; repeat: true; onTriggered: root.refreshEvents() }
+    readonly property int eventDays: Plasmoid.configuration.eventDays
+    onEventDaysChanged: refreshEvents()
+    Timer {
+        // 15 min while feeds exist; 30 min while idle (no-link) so a later edit still recovers
+        interval: root.icalIdle ? 30 * 60 * 1000 : 15 * 60 * 1000
+        running: root.eventsEnabled
+        repeat: true
+        onTriggered: root.refreshEvents()
+    }
 
     // "Today 14:00", "Tue 09:30", "Today · all day"
     readonly property bool groupByDay: Plasmoid.configuration.groupByDay
@@ -122,11 +181,6 @@ PlasmoidItem {
             anchors.fill: parent
             anchors.margins: Kirigami.Units.largeSpacing
             spacing: Kirigami.Units.smallSpacing
-            layer.enabled: true
-            layer.effect: MultiEffect {
-                shadowEnabled: true; shadowBlur: 0.8
-                shadowColor: Qt.rgba(0, 0, 0, 0.75); shadowVerticalOffset: 1; shadowHorizontalOffset: 0
-            }
 
             // one compact line: ‹ November 2026 ›  (click the month for today) ... time
             RowLayout {
@@ -158,7 +212,8 @@ PlasmoidItem {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.minimumHeight: Kirigami.Units.gridUnit * 6
-                today: root.now
+                today: root.todayDate
+                todayKey: root.todayKey
             }
 
             // ---- upcoming events from your calendars ----
@@ -175,7 +230,29 @@ PlasmoidItem {
                 Layout.leftMargin: Kirigami.Units.smallSpacing
                 Layout.rightMargin: Kirigami.Units.smallSpacing
                 spacing: 2
-                visible: root.events.length > 0
+                visible: root.events.length > 0 || root.calendarNote !== ""
+                QQC2.Label {
+                    visible: root.calendarNote !== ""
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: root.calendarNote
+                    color: root.eventsError === "no-link" ? root.subtext : pal.peach
+                    opacity: root.eventsError === "no-link" ? 0.7 : 0.9
+                    font.pointSize: Kirigami.Theme.smallFont.pointSize
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: root.eventsError === "no-link"
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            const a = Plasmoid.internalAction("configure");
+                            if (a) {
+                                a.trigger();
+                            } else {
+                                root.refreshEvents();
+                            }
+                        }
+                    }
+                }
                 Repeater {
                     model: root.events
                     delegate: ColumnLayout {

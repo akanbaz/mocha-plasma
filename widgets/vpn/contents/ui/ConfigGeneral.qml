@@ -23,6 +23,14 @@ KCM.SimpleKCM {
             textFromValue: v => v + " s"
             valueFromText: t => parseInt(t)
         }
+        QQC2.Label {
+            Kirigami.FormData.label: ""
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 22
+            wrapMode: Text.Wrap
+            text: "When Plasma NetworkManagement is active, changes update immediately and this interval is only a slow fallback."
+            font: Kirigami.Theme.smallFont
+            opacity: 0.75
+        }
         QQC2.CheckBox {
             id: checkExit
             Kirigami.FormData.label: "Country:"

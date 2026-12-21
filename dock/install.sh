@@ -152,6 +152,9 @@ if [[ $add_dock -eq 1 ]]; then
             panel.opacity = 'translucent';
             panel.addWidget(widget);
             print('screen ' + s + ': added a dock on the ' + edge + ' edge\n');
+            if (taken['bottom'] && edge !== 'bottom') {
+                print('note: bottom edge on screen ' + s + ' is already occupied (likely by the default Plasma panel); placed on ' + edge + ' instead. Remove or move the stock panel to put the dock on the bottom.\n');
+            }
         }
     "
 fi

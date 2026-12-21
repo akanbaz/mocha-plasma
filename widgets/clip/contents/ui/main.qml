@@ -36,8 +36,24 @@ PlasmoidItem {
     preferredRepresentation: compactRepresentation
     activationTogglesExpanded: false
     fullRepresentation: Item {}
+    property string pasteHint: ""
+    Timer {
+        id: pasteHintTimer
+        interval: 6000
+        onTriggered: root.pasteHint = ""
+    }
+    function reportPasteFailure(data) {
+        const err = String((data && data.stderr) || "") + String((data && data.stdout) || "");
+        const missing = /ydotool missing/i.test(err);
+        root.pasteHint = missing
+            ? "Copied. Pasting needs ydotool (ydotoold and /dev/uinput)."
+            : "Copied. Could not paste into the previous app.";
+        pasteHintTimer.restart();
+    }
+
     toolTipMainText: "Clipboard"
-    toolTipSubText: "Meta+V · click an item to paste it"
+    toolTipSubText: pasteHint.length > 0 ? pasteHint
+                    : "Click an item to paste · assign a shortcut (e.g. Meta+V) in Configure → Keyboard Shortcuts"
 
     Plasmoid.onActivated: toggle()
     onExpandedChanged: function () {
@@ -56,7 +72,19 @@ PlasmoidItem {
         id: runner
         engine: "executable"
         connectedSources: []
-        onNewData: (source, data) => disconnectSource(source)
+        onNewData: (source, data) => {
+            disconnectSource(source);
+            const err = String(data.stderr || "") + String(data.stdout || "");
+            const code = data["exit code"];
+            const failed = (code !== undefined && Number(code) !== 0)
+                           || /mocha-paste: ydotool (missing|failed)/i.test(err);
+            if (failed) {
+                root.reportPasteFailure(data);
+            } else {
+                root.pasteHint = "";
+                pasteHintTimer.stop();
+            }
+        }
     }
 
     Kicker.WindowSystem { id: windowSystem }
@@ -76,6 +104,9 @@ PlasmoidItem {
             return;
         }
         content.reset();
+        if (root.pasteHint.length > 0) {
+            pasteHintTimer.restart();
+        }
         // Ask KWin where the pointer is. If that is slow or fails, open on the
         // primary screen anyway after a short wait instead of not opening at all.
         waitingForCursor = true;
@@ -221,10 +252,15 @@ PlasmoidItem {
         mainItem: ClipContent {
             id: content
             model: history
+            pasteHint: root.pasteHint
             scale: cardScale
             opacity: cardOpacity
             onActivateRequested: (uuid, paste) => root.activate(uuid, paste)
             onCloseRequested: card.visible = false
+            onPasteHintDismissed: {
+                root.pasteHint = "";
+                pasteHintTimer.stop();
+            }
         }
     }
 }

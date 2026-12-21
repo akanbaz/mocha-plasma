@@ -19,8 +19,20 @@ import uuid
 IFACE = "io.github.akanbaz.mocha.Reply"
 
 
+def runtime_dir():
+    """Per-user, private: $XDG_RUNTIME_DIR, else a 0700 folder in the cache (never a shared /tmp)."""
+    d = os.environ.get("XDG_RUNTIME_DIR")
+    if d and os.path.isdir(d):
+        return d
+    cache = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
+    d = os.path.join(cache, "mocha-clip")
+    os.makedirs(d, mode=0o700, exist_ok=True)
+    os.chmod(d, 0o700)
+    return d
+
+
 def temp_script(prelude, body):
-    fd, path = tempfile.mkstemp(prefix="mocha-kwin-", suffix=".js", dir=os.environ.get("XDG_RUNTIME_DIR") or None)
+    fd, path = tempfile.mkstemp(prefix="mocha-kwin-", suffix=".js", dir=runtime_dir())
     with os.fdopen(fd, "w") as f:
         f.write(prelude + "\n" + body)
     return path
@@ -91,14 +103,18 @@ def main():
         sys.exit(__doc__)
     body = open(sys.argv[1]).read()
     timeout = float(sys.argv[2]) if len(sys.argv) > 2 else 1.0
+    dbus_err = None
     try:
         out = ask_dbus(body, timeout)
     except ImportError:
         out = ask_journal(body, timeout)
-    except Exception as e:  # KWin not running, bus unavailable…
-        print(f"kwin-ask: {e}", file=sys.stderr)
-        out = None
+    except Exception as exc:
+        # python-gobject is present but D-Bus registration/call failed: use the journal path
+        dbus_err = exc
+        out = ask_journal(body, timeout)
     if out is None:
+        if dbus_err is not None:
+            print(f"kwin-ask: D-Bus failed: {dbus_err}", file=sys.stderr)
         return 1
     print(out)
     return 0

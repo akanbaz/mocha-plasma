@@ -3,8 +3,10 @@ import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import org.kde.kcmutils as KCM
+import org.kde.plasma.core as PlasmaCore
 
 KCM.SimpleKCM {
+    id: page
     property string cfg_railPosition
     property alias cfg_showCpu: cpu.checked
     property alias cfg_showRam: ram.checked
@@ -13,6 +15,15 @@ KCM.SimpleKCM {
     property int cfg_interval
     property string cfg_style
     property alias cfg_gpuIndex: gpuIndex.value
+
+    readonly property bool inPanel: {
+        try {
+            const ff = plasmoid.formFactor;
+            return ff === PlasmaCore.Types.Horizontal || ff === PlasmaCore.Types.Vertical;
+        } catch (e) {
+            return false;
+        }
+    }
 
     Kirigami.FormLayout {
         QQC2.CheckBox { id: cpu; Kirigami.FormData.label: "Show:"; text: "CPU" }
@@ -47,6 +58,7 @@ KCM.SimpleKCM {
             onActivated: cfg_style = currentValue
         }
         QQC2.ComboBox {
+            visible: !page.inPanel
             Kirigami.FormData.label: "Stack position:"
             implicitContentWidthPolicy: QQC2.ComboBox.WidestText
             model: [{ id: "single", label: "On its own" }, { id: "top", label: "Top of a stack" },
@@ -56,6 +68,7 @@ KCM.SimpleKCM {
             onActivated: cfg_railPosition = currentValue
         }
         QQC2.Label {
+            visible: !page.inPanel
             Layout.maximumWidth: Kirigami.Units.gridUnit * 20
             wrapMode: Text.Wrap
             font: Kirigami.Theme.smallFont

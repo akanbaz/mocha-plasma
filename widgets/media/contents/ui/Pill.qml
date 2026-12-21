@@ -107,7 +107,8 @@ Item {
                     rotation: 0
                     RotationAnimator on rotation {
                         from: 0; to: 360; duration: 12000; loops: Animation.Infinite
-                        running: root.playing && Plasmoid.configuration.spinArt && Kirigami.Units.longDuration > 1
+                        running: art.status === Image.Ready && parent.visible && rep.visible
+                                 && root.playing && Plasmoid.configuration.spinArt && Kirigami.Units.longDuration > 1
                     }
                 }
                 Kirigami.Icon {

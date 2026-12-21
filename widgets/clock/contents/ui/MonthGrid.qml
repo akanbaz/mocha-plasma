@@ -11,6 +11,7 @@ import org.kde.kirigami as Kirigami
 Item {
     id: grid
     property date today: new Date()
+    property string todayKey: ""
     property int shownYear: today.getFullYear()
     property int shownMonth: today.getMonth()      // 0-11
     readonly property string selectedMonth: Qt.locale().standaloneMonthName(shownMonth, Locale.LongFormat)
@@ -66,9 +67,17 @@ Item {
                     id: cell
                     required property var modelData
                     readonly property bool inMonth: modelData.getMonth() === grid.shownMonth
-                    readonly property bool isToday: modelData.getFullYear() === grid.today.getFullYear()
-                                                    && modelData.getMonth() === grid.today.getMonth()
-                                                    && modelData.getDate() === grid.today.getDate()
+                    readonly property bool isToday: {
+                        if (grid.todayKey) {
+                            const m = modelData.getMonth() + 1;
+                            const d = modelData.getDate();
+                            return (modelData.getFullYear() + "-" + (m < 10 ? "0" : "") + m
+                                    + "-" + (d < 10 ? "0" : "") + d) === grid.todayKey;
+                        }
+                        return modelData.getFullYear() === grid.today.getFullYear()
+                               && modelData.getMonth() === grid.today.getMonth()
+                               && modelData.getDate() === grid.today.getDate();
+                    }
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredWidth: 1

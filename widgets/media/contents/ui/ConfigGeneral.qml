@@ -22,6 +22,12 @@ KCM.SimpleKCM {
             Kirigami.FormData.label: "Title width (grid units):"
             from: 6; to: 30
         }
+        QQC2.Label {
+            Kirigami.FormData.label: ""
+            text: "1 unit ≈ 18 px"
+            font: Kirigami.Theme.smallFont
+            opacity: 0.75
+        }
         QQC2.CheckBox { id: spinArt; text: "Spin the album art while playing" }
     }
 }

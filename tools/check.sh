@@ -22,7 +22,7 @@ Run the local acceptance checks for Mocha for Plasma (no running Plasma needed):
 
   bash-syntax      bash -n on ./mocha-plasma and every *.sh in the repo
   shellcheck       shellcheck -S warning on the same files, one line per finding (SKIP if not installed)
-  python-compile   in-memory compile() of every *.py in tools/, modules/ and dock/
+  python-compile   in-memory compile() of every *.py in tools/, modules/, dock/, widgets/ and common/
   build            python3 tools/build.py
   gen-style-check  python3 tools/gen-style.py --check
   dock-lint        bash dock/scripts/lint.sh
@@ -62,7 +62,13 @@ skip() {
 fail() {
     printf 'FAIL %s\n  command: %s\n  output (last lines):\n' "$1" "$2"
     if [[ -s $3 ]]; then
-        tail -n 20 "$3" | sed 's/^/    /'
+        local lines
+        lines=$(wc -l < "$3")
+        if ((lines <= 80)); then
+            sed 's/^/    /' "$3"
+        else
+            tail -n 80 "$3" | sed 's/^/    /'
+        fi
     else
         printf '    (no output)\n'
     fi
@@ -107,7 +113,7 @@ collect_files() {
                      -type f -name '*.sh' -print0 | LC_ALL=C sort -z)
             ;;
         python)
-            for d in tools modules dock; do [[ -d $d ]] && roots+=("$d"); done
+            for d in tools modules dock widgets common; do [[ -d $d ]] && roots+=("$d"); done
             if ((${#roots[@]})); then
                 while IFS= read -r -d '' f; do PY_FILES+=("$f"); done < <(
                     find "${roots[@]}" -type d \( -name build -o -name dist -o -name __pycache__ -o -name .git \) -prune -o \
@@ -143,7 +149,7 @@ run_checks() {
     cmd=$(cmd_with_files 'shellcheck -f gcc -S warning' "${SHELL_FILES[@]}")   # one line per finding
     if ! command -v shellcheck >/dev/null 2>&1; then
         skip shellcheck "shellcheck not installed" "$cmd"
-    elif shellcheck -S warning "${SHELL_FILES[@]}" >"$log" 2>&1; then
+    elif shellcheck -f gcc -S warning "${SHELL_FILES[@]}" >"$log" 2>&1; then
         pass shellcheck "$cmd"
     else
         fail shellcheck "$cmd" "$log"
@@ -218,7 +224,7 @@ PY
                 :
             else
                 details+="  command: $c"$'\n'"  output (last lines):"$'\n'
-                details+=$(tail -n 20 "$mlog" | sed 's/^/    /')$'\n'
+                details+=$(tail -n 80 "$mlog" | sed 's/^/    /')$'\n'
             fi
         done
         if [[ -n $details ]]; then

@@ -3,3 +3,6 @@ dist/
 __pycache__/
 smoke-logs/
 *.pyc
+/TASKS.md
+/merge-plan.md
+/reports/

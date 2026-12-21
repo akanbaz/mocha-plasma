@@ -8,8 +8,10 @@ FocusScope {
     id: content
 
     property var model
+    property string pasteHint: ""
     signal activateRequested(string uuid, bool paste)
     signal closeRequested()
+    signal pasteHintDismissed()
 
     readonly property int textItemType: 2   // Klipper HistoryItemType::Text
     readonly property color mauve: pal.accentColor
@@ -325,6 +327,30 @@ FocusScope {
                 icon.name: content.model.starredOnly ? "starred-symbolic" : "edit-paste"
                 text: search.text.length > 0 ? "No matches"
                       : content.model.starredOnly ? "No pinned items" : "Clipboard is empty"
+            }
+        }
+
+        Rectangle {
+            visible: content.pasteHint !== ""
+            Layout.fillWidth: true
+            Layout.preferredHeight: hintLabel.implicitHeight + Kirigami.Units.smallSpacing * 2
+            radius: pal.windowRadius
+            color: Qt.rgba(content.peach.r, content.peach.g, content.peach.b, 0.16)
+            border.width: 1
+            border.color: Qt.rgba(content.peach.r, content.peach.g, content.peach.b, 0.35)
+            PC3.Label {
+                id: hintLabel
+                anchors.fill: parent
+                anchors.margins: Kirigami.Units.smallSpacing
+                wrapMode: Text.Wrap
+                text: content.pasteHint
+                color: content.peach
+                font.pointSize: Kirigami.Theme.smallFont.pointSize
+            }
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: content.pasteHintDismissed()
             }
         }
 

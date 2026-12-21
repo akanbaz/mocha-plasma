@@ -91,4 +91,56 @@ check "migrate --apply --dry-run only shows" '[[ $out == *"1 widget(s) to replac
 check "migrate --dry-run writes no record" '! ls "$XDG_STATE_HOME"/mocha-plasma/migrate-*.json >/dev/null 2>&1'
 cp "$T/qdbus6.saved" "$T/bin/qdbus6"
 
+# status, aliases, list, checklist safety, setup --dry-run, apply on the example file
+: >"$T/calls"
+mkdir -p "$XDG_CONFIG_HOME"
+printf '[Theme]\nname=breeze-dark\n' >"$XDG_CONFIG_HOME/plasmarc"
+printf '[TabBox]\nLayoutName=thumbnail_grid\n' >"$XDG_CONFIG_HOME/kwinrc"
+out=$("$cli" status)
+check "status runs clean and prints installed, style and prereqs" \
+    '[[ $out == *Installed* && $out == *"Plasma style:"* && $out == *breeze-dark* && $out == *Prerequisites* && $out == *thumbnail_grid* ]]'
+check "status never calls evaluateScript" '! grep -q evaluateScript "$T/calls"'
+
+out=$("$cli" install calendar --dry-run)
+check "install calendar --dry-run resolves to clock" '[[ $out == *"would install clock"* ]]'
+
+out=$("$cli" --help)
+check "--help last line is not truncated" \
+    '[[ $out == *"only makes it available: add it from \"Add Widgets…\" where you want it."* ]] && [[ $out != *"set -euo pipefail"* ]]'
+
+out=$("$cli" remove calendar --dry-run)
+check "remove calendar --dry-run resolves to clock" '[[ $out == *"clock"* ]]'
+
+out=$("$cli" install springscale)
+check "print_next_steps prints no empty header for springscale" '[[ $out != *"Next steps:"* ]]'
+
+out=$("$cli" list)
+check "list includes display names and a modules section" \
+    '[[ $out == *clock* && $out == *"Mocha Calendar"* && $out == *"Modules (opt-in)"* && $out == *panel-layouts* ]]'
+
+"$cli" install terminal >/dev/null
+out=$(printf '\n' | "$cli" 2>&1) || true
+check "empty terminal checklist cancels and keeps installed items" \
+    '[[ $out == *"No changes made."* ]] && [ -f "$XDG_CONFIG_HOME/starship.toml" ] && [ -s "$XDG_STATE_HOME/mocha-plasma/modules/terminal/manifest.tsv" ]'
+"$cli" remove terminal >/dev/null
+
+for preset in desktop-card surf-bar surf-grouped dock full; do
+    before=$(find "$HOME" | wc -l)
+    out=$("$cli" setup --dry-run "$preset")
+    check "setup --dry-run $preset exits 0, creates no files, prints steps" \
+        '[ "$(find "$HOME" | wc -l)" = "$before" ] && [[ $out == *"setup $preset (dry-run)"* || $out == *"dry-run"* ]] && [[ $out == *would* ]]'
+done
+out=$("$cli" setup --dry-run nosuchpreset 2>&1) && bad "unknown setup preset exits non-zero" || \
+    check "unknown setup preset exits non-zero" '[[ $out == *"unknown preset"* ]]'
+
+out=$("$cli" apply --dry-run "$repo/config.example.toml")
+check "apply --dry-run config.example.toml validates cleanly" \
+    '[[ $out == *"would install clock"* && $out == *"would make mocha-surf the panel style"* ]]'
+
+mkdir -p "$XDG_CONFIG_HOME" "$XDG_STATE_HOME/mocha-plasma"
+printf '[Containments][1]\nactivityId=test\n' >"$XDG_CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc"
+out=$("$cli" setup desktop-card)
+check "setup desktop-card backs up appletsrc with a timestamp" \
+    'ls "$XDG_STATE_HOME"/mocha-plasma/plasma-org.kde.plasma.desktop-appletsrc.[0-9]*-[0-9]* >/dev/null 2>&1 && [[ $out == *"backed up"* ]]'
+
 [ $fails = 0 ] && echo "CLI test passed" || { echo "CLI test: $fails failure(s)"; exit 1; }

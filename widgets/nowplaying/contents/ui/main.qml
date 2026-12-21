@@ -7,7 +7,6 @@ import QtQuick
 import QtQml
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
-import QtQuick.Effects
 import org.kde.plasma.plasmoid
 import org.kde.taskmanager as TaskManager
 import org.kde.plasma.core as PlasmaCore
@@ -144,18 +143,28 @@ PlasmoidItem {
     // A Chromium-based browser's picture-in-picture page (Brave, Chrome...) reports itself as "about:blank" with no title; the
     // song's name is still in the YouTube window's title ("YouTube - (35) Song - YouTube"
     // for the app, "Song - YouTube - <browser name>" for a tab), so borrow it from there.
-    TaskManager.TasksModel {
-        id: ytTasks
-        filterByVirtualDesktop: false
-        filterByScreen: false
-        filterByActivity: false
-        groupMode: TaskManager.TasksModel.GroupDisabled
-        onDataChanged: root.ytTick++
-        onCountChanged: root.ytTick++
+    // The unfiltered window model is only created while that fallback is actually needed.
+    readonly property bool needsYtFallback: active && isPlaceholder(player)
+    Loader {
+        id: ytLoader
+        active: root.needsYtFallback
+        sourceComponent: Component {
+            TaskManager.TasksModel {
+                filterByVirtualDesktop: false
+                filterByScreen: false
+                filterByActivity: false
+                groupMode: TaskManager.TasksModel.GroupDisabled
+                onDataChanged: root.ytTick++
+                onCountChanged: root.ytTick++
+            }
+        }
+        onLoaded: root.ytTick++
     }
     property int ytTick: 0
     readonly property string youtubeWindowTitle: {
         ytTick;
+        const ytTasks = ytLoader.item;
+        if (!ytTasks) return "";
         for (let i = 0; i < ytTasks.count; i++) {
             let t = String(ytTasks.data(ytTasks.index(i, 0), Qt.DisplayRole) || "");
             if (!/YouTube/.test(t) || /^YouTube$/.test(t)) continue;
@@ -193,11 +202,6 @@ PlasmoidItem {
             anchors.fill: parent
             anchors.margins: Kirigami.Units.largeSpacing
             spacing: Kirigami.Units.largeSpacing
-            layer.enabled: true
-            layer.effect: MultiEffect {
-                shadowEnabled: true; shadowBlur: 0.8
-                shadowColor: Qt.rgba(0, 0, 0, 0.75); shadowVerticalOffset: 1; shadowHorizontalOffset: 0
-            }
 
             // artwork (rounded), falling back to the player's icon
             Item {
