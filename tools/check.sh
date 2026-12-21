@@ -21,7 +21,7 @@ Usage: tools/check.sh [--help | --selftest]
 Run the local acceptance checks for Mocha for Plasma (no running Plasma needed):
 
   bash-syntax      bash -n on ./mocha-plasma and every *.sh in the repo
-  shellcheck       shellcheck -S warning on the same files (SKIP if not installed)
+  shellcheck       shellcheck -S warning on the same files, one line per finding (SKIP if not installed)
   python-compile   in-memory compile() of every *.py in tools/, modules/ and dock/
   build            python3 tools/build.py
   gen-style-check  python3 tools/gen-style.py --check
@@ -140,7 +140,7 @@ run_checks() {
     fi
 
     # 2. shellcheck on exactly the same set, only when installed.
-    cmd=$(cmd_with_files 'shellcheck -S warning' "${SHELL_FILES[@]}")
+    cmd=$(cmd_with_files 'shellcheck -f gcc -S warning' "${SHELL_FILES[@]}")   # one line per finding
     if ! command -v shellcheck >/dev/null 2>&1; then
         skip shellcheck "shellcheck not installed" "$cmd"
     elif shellcheck -S warning "${SHELL_FILES[@]}" >"$log" 2>&1; then

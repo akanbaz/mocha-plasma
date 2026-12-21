@@ -18,9 +18,12 @@ done
 module=spicetify
 commit=1ec645c4cf7f42f9792b9eeb1bb7930f94593277
 archive_url="https://codeload.github.com/catppuccin/spicetify/tar.gz/$commit"
+# shellcheck disable=SC2034  # read by pinned.sh
 archive_prefix="spicetify-$commit"
+# shellcheck disable=SC2034  # read by pinned.sh
 sources="${MOCHA_MODULE_SOURCES:-$ROOT/sources.tsv}"   # tests may point at their own list
 config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
+# shellcheck disable=SC2034  # read by pinned.sh
 state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/mocha-plasma/modules/$module"
 # shellcheck source=pinned.sh
 . "$ROOT/pinned.sh"

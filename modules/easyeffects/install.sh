@@ -18,8 +18,11 @@ done
 module=easyeffects
 commit=1ac92c9be57bdfccec3fb9820924f9a870a9d56f
 archive_url="https://codeload.github.com/JackHack96/EasyEffects-Presets/tar.gz/$commit"
+# shellcheck disable=SC2034  # read by pinned.sh
 archive_prefix="EasyEffects-Presets-$commit"
+# shellcheck disable=SC2034  # read by pinned.sh
 sources="${MOCHA_MODULE_SOURCES:-$ROOT/sources.tsv}"   # tests may point at their own list
+# shellcheck disable=SC2034  # read by pinned.sh
 state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/mocha-plasma/modules/$module"
 # shellcheck source=pinned.sh
 . "$ROOT/pinned.sh"

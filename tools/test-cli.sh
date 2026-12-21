@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Test the mocha-plasma CLI's module support, --dry-run and apply, in a throwaway HOME with the
 # session bus blocked and stubs for the Plasma tools, so nothing reaches the running desktop.
+# shellcheck disable=SC2034  # many results are only read inside the check strings, which are evaluated
 set -euo pipefail
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 T=$(mktemp -d -t mocha-cli-test.XXXXXX)

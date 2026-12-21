@@ -1,3 +1,4 @@
+# shellcheck shell=bash disable=SC2154  # sourced: the caller sets the variables listed below
 # Shared by modules that fetch files from upstream at install time (spicetify, easyeffects).
 # Sourced by install.sh; keep the copies identical (tools/check.sh compares them).
 #

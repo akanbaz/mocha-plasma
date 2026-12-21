@@ -112,6 +112,13 @@ desk_spots() {   # type x y per desktop card, one per line, legacy ids mapped to
         return w.type + ' ' + Math.round(w.geometry.x) + ' ' + Math.round(w.geometry.y); }).join('\\n'));" \
         | sed -E 's/^test\.legacy\.mochaagenda /io.github.akanbaz.mocha.clock /; s/^test\.legacy\.mocha/io.github.akanbaz.mocha./' | sort
 }
+# the same, with each y measured from the top card: a layout that moved as a whole compares equal
+rel_spots() { printf '%s\n' "$1" | awk '{ t[NR] = $1; x[NR] = $2; y[NR] = $3; if (NR == 1 || $3 < m) m = $3 }
+    END { for (i = 1; i <= NR; i++) print t[i], x[i], y[i] - m }'; }
+# Without a GPU (GitHub's containers) KWin draws nothing after the first frame: a restarted
+# Plasma's panels never appear, so their space isn't reserved and the desktop shifts as a whole.
+has_gpu=1
+compgen -G "/dev/dri/renderD*" >/dev/null || has_gpu=0
 before=$(order)
 spots_before=$(desk_spots)
 echo "    panel before: $before"
@@ -145,7 +152,13 @@ check() {
     [ "$cfg" = "graphite false" ] && ok "settings copied (style graphite, GPU off)" || fail "settings: got '$cfg'"
     local spots; spots=$(desk_spots)
     echo "$spots" | sed 's/^/    desktop: /'
-    [ "$spots" = "$spots_before" ] && ok "desktop cards replaced in the same spots" || fail "desktop cards moved (before: $spots_before)"
+    if [ "$spots" = "$spots_before" ]; then
+        ok "desktop cards replaced in the same spots"
+    elif [ "${1:-}" = restart ] && [ "$has_gpu" -eq 0 ] && [ "$(rel_spots "$spots")" = "$(rel_spots "$spots_before")" ]; then
+        ok "desktop cards in the same spots relative to each other (no GPU: the restarted panel's space isn't reserved)"
+    else
+        fail "desktop cards moved (before: $spots_before)"
+    fi
     local agenda; agenda=$(shell "desktops()[0].widgets('io.github.akanbaz.mocha.clock').forEach(function (w) {
         w.currentConfigGroup = ['General']; print(w.readConfig('groupByDay') + ' ' + w.readConfig('eventDays')); });")
     [ "$agenda" = "true 5" ] && ok "agenda became a clock grouped by day, 5 days" || fail "agenda not converted: '$agenda'"
@@ -157,7 +170,7 @@ echo "==> after a Plasma restart"
 kill "$plasma_pid"; wait "$plasma_pid" 2>/dev/null || true
 start_plasma
 sleep 2
-check
+check restart
 new_clip=$(shell "$tray print(kid('io.github.akanbaz.mocha.clip') || 'none')")
 grep -q "^activate widget $new_clip=Meta+Alt+V," "$XDG_CONFIG_HOME/kglobalshortcutsrc" \
     && ok "tray clipboard shortcut registered after the restart" || fail "tray clipboard shortcut not registered"
