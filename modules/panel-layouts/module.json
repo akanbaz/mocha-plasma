@@ -1,0 +1,16 @@
+{
+  "id": "panel-layouts",
+  "title": "Panel layouts",
+  "description": "Mocha Islands, Mocha Surf and Mocha Surf Grouped top bars as templates in Add Panel; your existing panels are never touched.",
+  "depends": ["plasma-workspace"],
+  "optdepends": [],
+  "network": false,
+  "files": [
+    ".local/share/plasma/layout-templates/io.github.akanbaz.mocha.panel.islands/metadata.json",
+    ".local/share/plasma/layout-templates/io.github.akanbaz.mocha.panel.islands/contents/layout.js",
+    ".local/share/plasma/layout-templates/io.github.akanbaz.mocha.panel.surf/metadata.json",
+    ".local/share/plasma/layout-templates/io.github.akanbaz.mocha.panel.surf/contents/layout.js",
+    ".local/share/plasma/layout-templates/io.github.akanbaz.mocha.panel.surf-grouped/metadata.json",
+    ".local/share/plasma/layout-templates/io.github.akanbaz.mocha.panel.surf-grouped/contents/layout.js"
+  ]
+}

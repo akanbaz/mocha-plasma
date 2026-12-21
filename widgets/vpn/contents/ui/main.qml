@@ -3,7 +3,7 @@
     🇮🇳 IN › GB for a provider's "virtual location"), or a dim "VPN off". Click for a
     compact Mocha glass card listing the saved VPN connections with round flags and ping
     times; click one to switch to it, or disconnect. Everything goes through
-    contents/code/mocha-vpn (NetworkManager, a Cloudflare trace for the real exit country,
+    contents/code/mocha-vpn (NetworkManager, an optional Cloudflare trace for the real exit country,
     ping for latency).
 */
 import QtQuick
@@ -57,7 +57,8 @@ PlasmoidItem {
     property double closedAt: 0     // a click on the pill closes the card first; don't reopen it
 
     // ---------------------------------------------------------------- helper calls
-    readonly property string helper: root.codeCmd("mocha-vpn")
+    readonly property string helper: "MOCHA_VPN_CHECK_EXIT=" + (Plasmoid.configuration.checkExit ? "1" : "0")
+                                     + " " + root.codeCmd("mocha-vpn")
     property int seq: 0
     function run(args) {
         seq++;
@@ -179,11 +180,15 @@ PlasmoidItem {
             radius: height / 2
             // off: a quiet neutral pill; colour is kept for on (green) and connecting (yellow)
             readonly property bool calm: !root.on && !root.connecting
-            color: calm ? Qt.rgba(1, 1, 1, (area.containsMouse || root.cardOpen) ? 0.11 : 0.06)
+            // "flat": no pill at all while off, for a panel that groups its widgets (Mocha Well)
+            readonly property bool flat: calm && Plasmoid.configuration.flat
+            color: flat ? Qt.rgba(1, 1, 1, (area.containsMouse || root.cardOpen) ? 0.08 : 0)
+                 : calm ? Qt.rgba(1, 1, 1, (area.containsMouse || root.cardOpen) ? 0.11 : 0.06)
                         : Qt.rgba(root.accent.r, root.accent.g, root.accent.b,
                                   (area.containsMouse || root.cardOpen) ? 0.22 : 0.14)
             border.width: 1
-            border.color: calm ? Qt.rgba(1, 1, 1, pal.borderAlpha) : Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.36)
+            border.color: flat ? "transparent"
+                        : calm ? Qt.rgba(1, 1, 1, pal.borderAlpha) : Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.36)
             Behavior on color { ColorAnimation { duration: 150 } }
 
             Row {

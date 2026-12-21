@@ -6,10 +6,11 @@
   mocha-vpn up NAME       connect NAME (disconnecting any other VPN first)
   mocha-vpn down          disconnect every active VPN
 
-VPNs are NetworkManager connections of type wireguard or vpn (Surfshark etc.). The country
-is where traffic really exits, from Cloudflare's trace endpoint (one tiny request when the
-connection changes, then every 10 minutes), cached in $XDG_RUNTIME_DIR. If that check
-fails, the country is guessed from the connection's name ("Surfshark UK" -> GB).
+VPNs are NetworkManager connections of type wireguard or vpn (any provider). The country is
+guessed from the connection's name ("MyVPN UK" -> GB). With MOCHA_VPN_CHECK_EXIT=1 (the
+widget's "Check where traffic really exits" setting, off by default) it is instead where
+traffic really exits, from Cloudflare's trace endpoint: one tiny request when the connection
+changes, then every 10 minutes. Results are cached in $XDG_RUNTIME_DIR.
 """
 import json
 import os
@@ -20,22 +21,73 @@ import time
 import urllib.request
 from pathlib import Path
 
-CACHE = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "mocha-vpn.json"
+CHECK_EXIT = os.environ.get("MOCHA_VPN_CHECK_EXIT") == "1"
+
+
+def runtime_dir():
+    """Per-user, private: $XDG_RUNTIME_DIR, else a 0700 folder in ~/.cache (never a shared /tmp)."""
+    d = os.environ.get("XDG_RUNTIME_DIR")
+    if d and os.path.isdir(d):
+        return Path(d)
+    d = Path.home() / ".cache" / "mocha-plasma"
+    d.mkdir(mode=0o700, parents=True, exist_ok=True)
+    return d
+
+
+CACHE = runtime_dir() / "mocha-vpn.json"
 VPN_TYPES = {"wireguard", "vpn"}
 TTL = 600
 
 NAMES = {
-    "uk": "GB", "united kingdom": "GB", "britain": "GB", "england": "GB", "london": "GB",
-    "us": "US", "usa": "US", "united states": "US", "america": "US",
-    "ireland": "IE", "india": "IN", "germany": "DE", "france": "FR", "netherlands": "NL",
-    "canada": "CA", "australia": "AU", "japan": "JP", "singapore": "SG", "spain": "ES",
-    "italy": "IT", "sweden": "SE", "switzerland": "CH", "uae": "AE", "dubai": "AE",
+    "united arab emirates": "AE", "albania": "AL", "argentina": "AR", "austria": "AT",
+    "australia": "AU", "bosnia and herzegovina": "BA", "belgium": "BE", "bulgaria": "BG",
+    "brazil": "BR", "canada": "CA", "switzerland": "CH", "chile": "CL",
+    "colombia": "CO", "costa rica": "CR", "cyprus": "CY", "czechia": "CZ",
+    "germany": "DE", "denmark": "DK", "estonia": "EE", "egypt": "EG",
+    "spain": "ES", "finland": "FI", "france": "FR", "united kingdom": "GB",
+    "georgia": "GE", "greece": "GR", "hong kong": "HK", "croatia": "HR",
+    "hungary": "HU", "indonesia": "ID", "ireland": "IE", "israel": "IL",
+    "india": "IN", "iceland": "IS", "italy": "IT", "japan": "JP",
+    "south korea": "KR", "kazakhstan": "KZ", "lithuania": "LT", "luxembourg": "LU",
+    "latvia": "LV", "moldova": "MD", "north macedonia": "MK", "malta": "MT",
+    "mexico": "MX", "malaysia": "MY", "nigeria": "NG", "netherlands": "NL",
+    "norway": "NO", "new zealand": "NZ", "peru": "PE", "philippines": "PH",
+    "pakistan": "PK", "poland": "PL", "portugal": "PT", "romania": "RO",
+    "serbia": "RS", "saudi arabia": "SA", "sweden": "SE", "singapore": "SG",
+    "slovenia": "SI", "slovakia": "SK", "thailand": "TH", "türkiye": "TR",
+    "taiwan": "TW", "ukraine": "UA", "united states": "US", "vietnam": "VN",
+    "south africa": "ZA", "uk": "GB", "britain": "GB", "great britain": "GB",
+    "england": "GB", "scotland": "GB", "london": "GB", "manchester": "GB",
+    "us": "US", "usa": "US", "america": "US", "new york": "US",
+    "los angeles": "US", "chicago": "US", "miami": "US", "dallas": "US",
+    "seattle": "US", "uae": "AE", "dubai": "AE", "korea": "KR",
+    "czech republic": "CZ", "turkey": "TR", "holland": "NL", "amsterdam": "NL",
+    "frankfurt": "DE", "berlin": "DE", "paris": "FR", "tokyo": "JP",
+    "toronto": "CA", "vancouver": "CA", "montreal": "CA", "sydney": "AU",
+    "melbourne": "AU", "zurich": "CH", "stockholm": "SE", "oslo": "NO",
+    "copenhagen": "DK", "helsinki": "FI", "madrid": "ES", "milan": "IT",
+    "rome": "IT", "warsaw": "PL", "vienna": "AT", "brussels": "BE",
+    "dublin": "IE", "mumbai": "IN", "delhi": "IN", "bangalore": "IN",
 }
 COUNTRY = {
-    "GB": "United Kingdom", "US": "United States", "IE": "Ireland", "IN": "India", "DE": "Germany",
-    "FR": "France", "NL": "Netherlands", "CA": "Canada", "AU": "Australia", "JP": "Japan",
-    "SG": "Singapore", "ES": "Spain", "IT": "Italy", "SE": "Sweden", "CH": "Switzerland",
-    "AE": "United Arab Emirates",
+    "AE": "United Arab Emirates", "AL": "Albania", "AR": "Argentina", "AT": "Austria",
+    "AU": "Australia", "BA": "Bosnia and Herzegovina", "BE": "Belgium", "BG": "Bulgaria",
+    "BR": "Brazil", "CA": "Canada", "CH": "Switzerland", "CL": "Chile",
+    "CO": "Colombia", "CR": "Costa Rica", "CY": "Cyprus", "CZ": "Czechia",
+    "DE": "Germany", "DK": "Denmark", "EE": "Estonia", "EG": "Egypt",
+    "ES": "Spain", "FI": "Finland", "FR": "France", "GB": "United Kingdom",
+    "GE": "Georgia", "GR": "Greece", "HK": "Hong Kong", "HR": "Croatia",
+    "HU": "Hungary", "ID": "Indonesia", "IE": "Ireland", "IL": "Israel",
+    "IN": "India", "IS": "Iceland", "IT": "Italy", "JP": "Japan",
+    "KR": "South Korea", "KZ": "Kazakhstan", "LT": "Lithuania", "LU": "Luxembourg",
+    "LV": "Latvia", "MD": "Moldova", "MK": "North Macedonia", "MT": "Malta",
+    "MX": "Mexico", "MY": "Malaysia", "NG": "Nigeria", "NL": "Netherlands",
+    "NO": "Norway", "NZ": "New Zealand", "PE": "Peru", "PH": "Philippines",
+    "PK": "Pakistan", "PL": "Poland", "PT": "Portugal", "RO": "Romania",
+    "RS": "Serbia", "SA": "Saudi Arabia", "SE": "Sweden", "SG": "Singapore",
+    "SI": "Slovenia", "SK": "Slovakia", "TH": "Thailand", "TR": "Türkiye",
+    "TW": "Taiwan", "UA": "Ukraine", "US": "United States", "VN": "Vietnam",
+    "ZA": "South Africa",
 }
 
 
@@ -71,6 +123,10 @@ def guess_country(name):
     for key in sorted(NAMES, key=len, reverse=True):
         if re.search(rf"\b{re.escape(key)}\b", low):
             return NAMES[key]
+    # server-style names start with the ISO code: "nl-ams", "de_fra", "ch 12"
+    m = re.match(r"([a-z]{2})[-_ ]?\d*[-_ ]", low + " ")
+    if m and m.group(1).upper() in COUNTRY:
+        return m.group(1).upper()
     return ""
 
 
@@ -95,16 +151,18 @@ def status():
     except (OSError, ValueError):
         cache = {}
     if cache.get("name") != name or time.time() - cache.get("at", 0) > TTL:
-        try:
-            loc, ip = exit_location()
-        except Exception:
-            loc, ip = "", ""
+        loc, ip = "", ""
+        if CHECK_EXIT:
+            try:
+                loc, ip = exit_location()
+            except Exception:
+                pass
         cache = {"name": name, "at": time.time(), "country": loc or guess_country(name), "ip": ip,
                  "checked": bool(loc)}
         CACHE.write_text(json.dumps(cache))
     cc = cache.get("country", "")
-    # The country the connection is named after ("Surfshark India" -> IN). VPN providers'
-    # "virtual locations" exit elsewhere (Surfshark India exits in London), so it can differ
+    # The country the connection is named after ("MyVPN India" -> IN). Some providers'
+    # "virtual locations" exit in another country, so with the online check on it can differ
     # from where the traffic really comes out, which is what websites see.
     named = guess_country(name)
     return {"state": "on", "name": name, "country": cc, "countryName": COUNTRY.get(cc, cc),
@@ -113,11 +171,11 @@ def status():
             "ip": cache.get("ip", ""), "checked": cache.get("checked", False)}
 
 
-PING_CACHE = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "mocha-vpn-ping.json"
+PING_CACHE = runtime_dir() / "mocha-vpn-ping.json"
 
 
 def endpoint(name):
-    """The WireGuard server's host for a saved connection (e.g. uk-lon.prod.surfshark.com)."""
+    """The WireGuard server's host for a saved connection (e.g. de-fra.vpn.example.com)."""
     out = subprocess.run(["nmcli", "-g", "wireguard.peers", "connection", "show", "id", name],
                          capture_output=True, text=True).stdout
     m = re.search(r"endpoint=(\S+)", out.replace("\\", ""))

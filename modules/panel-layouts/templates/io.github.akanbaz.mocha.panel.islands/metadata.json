@@ -1,0 +1,22 @@
+{
+    "KPackageStructure": "Plasma/LayoutTemplate",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Anand Kumar Anbazhagan"
+            }
+        ],
+        "Category": "",
+        "Description": "Floating top bar: launcher left; media, stats, VPN, tray, clock and power right, in graphite",
+        "EnabledByDefault": true,
+        "Id": "io.github.akanbaz.mocha.panel.islands",
+        "License": "GPL-2.0-or-later",
+        "Name": "Mocha Islands",
+        "Version": "0.2.0",
+        "Website": "https://github.com/akanbaz/mocha-plasma"
+    },
+    "X-Plasma-ContainmentCategories": [
+        "panel"
+    ],
+    "X-Plasma-Shell": "plasmashell"
+}

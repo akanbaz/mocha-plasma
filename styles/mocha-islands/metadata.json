@@ -7,12 +7,12 @@
             }
         ],
         "Category": "Plasma Theme",
-        "Description": "Graphite capsule panels with a fine rim, for the Mocha Islands panel theme",
+        "Description": "Graphite capsule panels with a fine rim",
         "EnabledByDefault": true,
         "Id": "mocha-islands",
         "License": "GPL-2.0-or-later",
         "Name": "Mocha Islands",
-        "Version": "0.1.0",
+        "Version": "0.2.0",
         "Website": "https://github.com/akanbaz/mocha-plasma",
         "BugReportUrl": "https://github.com/akanbaz/mocha-plasma/issues"
     },

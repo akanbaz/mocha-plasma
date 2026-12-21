@@ -1,13 +1,26 @@
 #!/usr/bin/env bash
-# mocha-plasma: pick which Mocha widgets and panel styles to install, and recolour them.
+# mocha-plasma: pick which Mocha widgets, the Glossy Dock and panel styles to install, and recolour them.
 #
 #   mocha-plasma                       choose in a checklist (KDE dialog, or the terminal)
 #   mocha-plasma install clock vpn …   install just these (names from "mocha-plasma list")
-#   mocha-plasma install all
-#   mocha-plasma remove vpn …          uninstall these ("remove all" for everything)
+#   mocha-plasma install all           every widget, the dock, styles and KWin add-ons (not modules)
+#   mocha-plasma remove vpn …          uninstall these ("remove all" for everything;
+#                                      "remove --purge all" also deletes calendar links and caches)
+#   mocha-plasma modules               opt-in modules that change dotfiles (terminal, wallpaper-sync…);
+#                                      install/remove them by name: removing puts your files back
+#   mocha-plasma install --dry-run …   (also remove, apply) show what would happen, change nothing
+#   mocha-plasma apply [config.toml]   set up everything listed in ~/.config/mocha-plasma/config.toml
 #   mocha-plasma update                update the ones you have installed (after upgrading)
 #   mocha-plasma list                  what's available and what's installed
 #   mocha-plasma theme macchiato blue  recolour every Mocha widget already on your desktop/panels
+#                                      and installed panel styles (accent "auto" follows the desktop)
+#   mocha-plasma colors mocha mauve    the desktop colour scheme in Catppuccin ("colors off" to undo)
+#   mocha-plasma add-dock              add a Glossy Dock panel to every screen that has none
+#   mocha-plasma switcher set style=previews size=large accent=blue columns=8 title=on
+#                                      options of the Mocha Glass Alt+Tab switcher ("show", "reset")
+#   mocha-plasma migrate [--apply] [--from org.cachyos.mocha]
+#                                      swap older copies of the widgets on your panels and desktop
+#                                      for these, keeping their settings and places (shows first)
 #
 # Installs into your home folder (~/.local/share/plasma), no root needed. Installing a widget
 # only makes it available: add it from "Add Widgets…" where you want it.
@@ -17,47 +30,126 @@ here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 # from a git checkout: build first; from a package: data lives in /usr/share/mocha-plasma
 if [ -f "$here/tools/build.py" ]; then
     root="$here"
-    python3 "$root/tools/build.py" >/dev/null
+    # rebuild so a checkout always installs what's in it; a read-only checkout uses what's built
+    python3 "$root/tools/build.py" >/dev/null 2>&1 || [ -d "$root/dist" ] \
+        || { echo "can't build the widgets in $root (read-only?) and nothing is built yet" >&2; exit 1; }
 else
     root="${MOCHA_PLASMA_DATA:-/usr/share/mocha-plasma}"
 fi
 dist="$root/dist"
 styles="$root/styles"
+dock="$root/dock"
+dock_id="io.github.akanbaz.glossydock"
 prefix="io.github.akanbaz.mocha"
 user_widgets="$HOME/.local/share/plasma/plasmoids"
 user_styles="$HOME/.local/share/plasma/desktoptheme"
+gen_style="$root/tools/gen-style.py"
+gen_colors="$root/tools/gen-colorscheme.py"
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/mocha-plasma"
 
 FLAVOURS="frappe macchiato mocha"
-ACCENTS="rosewater flamingo pink mauve red maroon peach yellow green teal sky sapphire blue lavender"
+ACCENTS="auto rosewater flamingo pink mauve red maroon peach yellow green teal sky sapphire blue lavender"
 
 # ---------------------------------------------------------------- what's available
 widget_names() { for f in "$dist"/"$prefix".*.plasmoid; do [ -e "$f" ] || continue; b=${f##*/"$prefix".}; echo "${b%%-*}"; done; }
-style_names()  { for d in "$styles"/*/; do [ -e "$d" ] || continue; b=${d%/}; echo "${b##*/}"; done; }
-widget_file()  { ls "$dist/$prefix.$1"-*.plasmoid 2>/dev/null | tail -1; }
+style_names()  { for d in "$styles"/*/ "$dock"/plasma-style/*/; do [ -e "$d" ] || continue; b=${d%/}; echo "${b##*/}"; done; }
+style_dir()    { if [ -d "$styles/$1" ]; then echo "$styles/$1"; elif [ -d "$dock/plasma-style/$1" ]; then echo "$dock/plasma-style/$1"; fi; }
+is_style()     { [ -n "$(style_dir "$1")" ]; }
+widget_file()  { ls "$dist/$prefix.$1"-*.plasmoid 2>/dev/null | sort -V | tail -1; }
 widget_title() { python3 -c 'import json,sys,zipfile; m=json.loads(zipfile.ZipFile(sys.argv[1]).read("metadata.json")); k=m["KPlugin"]; print(k["Name"]+" — "+k["Description"])' "$(widget_file "$1")"; }
-style_title()  { python3 -c 'import json,sys; k=json.load(open(sys.argv[1]))["KPlugin"]; print(k["Name"]+" (panel style) — "+k["Description"])' "$styles/$1/metadata.json"; }
+style_title()  { python3 -c 'import json,sys; k=json.load(open(sys.argv[1]))["KPlugin"]; print(k["Name"]+" (panel style) — "+k["Description"])' "$(style_dir "$1")/metadata.json"; }
+dock_title()   { python3 -c 'import json,sys; k=json.load(open(sys.argv[1]))["KPlugin"]; print(k["Name"]+" — "+k["Description"])' "$dock/plasmoid/metadata.json"; }
+# KWin add-ons: name -> package type, folder in this project, installed id
+kwin_type()    { case "$1" in springscale) echo KWin/Effect ;; switcher) echo KWin/WindowSwitcher ;; esac; }
+kwin_src()     { case "$1" in springscale) echo "$root/kwin/effects/springscale" ;; switcher) echo "$root/kwin/tabbox/mocha_glass" ;; esac; }
+kwin_id()      { case "$1" in springscale) echo springscale ;; switcher) echo mocha_glass ;; esac; }
+kwin_names()   { for n in springscale switcher; do [ -d "$(kwin_src "$n")" ] && echo "$n"; done; return 0; }
+is_kwin()      { [ -n "$(kwin_type "$1")" ]; }
+kwin_title()   { python3 -c 'import json,sys; k=json.load(open(sys.argv[1]))["KPlugin"]; print(k["Name"]+" ("+sys.argv[2]+") — "+k["Description"])' "$(kwin_src "$1")/metadata.json" "$([ "$1" = switcher ] && echo "Alt+Tab switcher" || echo "window animation")"; }
+user_switcher="$HOME/.local/share/kwin/tabbox/mocha_glass"
+# Modules (modules/<id>/: module.json, install.sh, uninstall.sh): opt-in, they change dotfiles and
+# keep a record of what they replaced under ~/.local/state/mocha-plasma/modules/<id>/.
+modules_dir="$root/modules"
+module_names() { for f in "$modules_dir"/*/module.json; do [ -e "$f" ] || continue; b=${f%/module.json}; echo "${b##*/}"; done; }
+is_module()    { [ -n "$1" ] && [ -f "$modules_dir/$1/module.json" ]; }
+module_title() { python3 -c 'import json,sys; m=json.load(open(sys.argv[1])); print(m["title"]+" (module) — "+m["description"])' "$modules_dir/$1/module.json"; }
+module_field() { python3 -c 'import json,sys; v=json.load(open(sys.argv[1]))[sys.argv[2]]; print(" ".join(v) if isinstance(v,list) else str(v).lower())' "$modules_dir/$1/module.json" "$2"; }
+title()        { if [ "$1" = dock ]; then dock_title; elif is_style "$1"; then style_title "$1"; elif is_kwin "$1"; then kwin_title "$1"; elif is_module "$1"; then module_title "$1"; else widget_title "$1"; fi; }
 is_installed() {
-    case "$1" in
-        mocha-*) [ -e "$user_styles/$1/.mocha-plasma" ] ;;
-        *) [ -d "$user_widgets/$prefix.$1" ] || [ -d "/usr/share/plasma/plasmoids/$prefix.$1" ] ;;
-    esac
+    if [ "$1" = dock ]; then [ -d "$user_widgets/$dock_id" ] || [ -d "/usr/share/plasma/plasmoids/$dock_id" ]
+    elif is_style "$1"; then [ -e "$user_styles/$1/.mocha-plasma" ]
+    elif is_kwin "$1"; then kpackagetool6 -t "$(kwin_type "$1")" -s "$(kwin_id "$1")" >/dev/null 2>&1
+    elif is_module "$1"; then [ -s "$state_dir/modules/$1/manifest.tsv" ]
+    else [ -d "$user_widgets/$prefix.$1" ] || [ -d "/usr/share/plasma/plasmoids/$prefix.$1" ]; fi
 }
-all_names() { widget_names; style_names; }
+all_names() { widget_names; [ -d "$dock/plasmoid" ] && echo dock; style_names; kwin_names; }
+known()     { [ "$1" = dock ] || is_style "$1" || is_kwin "$1" || is_module "$1" || [ -n "$(widget_file "$1")" ]; }
 
 # ---------------------------------------------------------------- install / remove
+# Redraw an installed panel style in a flavour and accent ("auto": the style's own colours),
+# and remember the choice in its marker file so updates keep it. Glossy Glass stays Breeze Dark.
+recolour_style() {
+    local name=$1 fl=$2 ac=$3 args
+    [ "$name" != glossy-glass ] && [ -f "$gen_style" ] && [ -e "$user_styles/$name/.mocha-plasma" ] || return 1
+    args=(--flavour "$fl"); [ "$ac" = auto ] || args+=(--accent "$ac")
+    python3 "$gen_style" "$name" "$user_styles/$name" "${args[@]}" >/dev/null || return 1
+    printf 'flavour=%s\naccent=%s\n' "$fl" "$ac" >"$user_styles/$name/.mocha-plasma"
+}
+
 install_one() {
-    case "$1" in
-        mocha-*)
-            [ -d "$styles/$1" ] || { echo "unknown style: $1" >&2; return 1; }
+    known "$1" || { echo "unknown name: $1 (see: mocha-plasma list, mocha-plasma modules)" >&2; return 1; }
+    if is_module "$1"; then
+        if [ "$dry_run" = 1 ]; then bash "$modules_dir/$1/install.sh" --dry-run; return; fi
+        bash "$modules_dir/$1/install.sh" || return
+        if is_installed "$1"; then echo "installed module $1 (undo: mocha-plasma remove $1)"
+        else echo "module $1: nothing was installed (see above)"; fi
+        return 0
+    fi
+    if [ "$dry_run" = 1 ]; then echo "would $(is_installed "$1" && echo update || echo install) $1"; return; fi
+    if [ "$1" = dock ]; then
+        "$dock/install.sh" --no-style >/dev/null
+        echo "installed or updated the Glossy Dock (add one with: mocha-plasma add-dock, or right-click the desktop → Add Panel → Glossy Dock)"
+        return
+    fi
+    if is_kwin "$1"; then
+        local t id keep=""
+        t=$(kwin_type "$1"); id=$(kwin_id "$1")
+        if kpackagetool6 -t "$t" -s "$id" >/dev/null 2>&1; then
+            # keep switcher settings made with "mocha-plasma switcher set"
+            if [ "$1" = switcher ] && [ -f "$user_switcher/contents/ui/Settings.qml" ]; then
+                keep=$(cat "$user_switcher/contents/ui/Settings.qml")
+            fi
+            kpackagetool6 -t "$t" -u "$(kwin_src "$1")" >/dev/null
+            [ -z "$keep" ] || printf '%s\n' "$keep" >"$user_switcher/contents/ui/Settings.qml"
+            echo "updated $1"
+        else
+            kpackagetool6 -t "$t" -i "$(kwin_src "$1")" >/dev/null
+            if [ "$1" = switcher ]; then
+                echo "installed the Mocha Glass switcher (System Settings → Window Management → Task Switcher; options: mocha-plasma switcher)"
+            else
+                echo "installed Spring Scale (System Settings → Window Management → Desktop Effects → Window Open/Close Animation)"
+            fi
+        fi
+        return
+    fi
+    case "$(is_style "$1" && echo style)" in
+        style)
             # never replace a style of the same name that mocha-plasma didn't install
             if [ -d "$user_styles/$1" ] && [ ! -e "$user_styles/$1/.mocha-plasma" ]; then
                 echo "skipped style $1: $user_styles/$1 exists and wasn't installed by mocha-plasma" >&2; return 0
             fi
-            mkdir -p "$user_styles"; rm -rf "${user_styles:?}/$1"; cp -r "$styles/$1" "$user_styles/$1"
+            local fl ac
+            fl=$(sed -n 's/^flavour=//p' "$user_styles/$1/.mocha-plasma" 2>/dev/null || true)
+            ac=$(sed -n 's/^accent=//p' "$user_styles/$1/.mocha-plasma" 2>/dev/null || true)
+            mkdir -p "$user_styles"; rm -rf "${user_styles:?}/$1"; cp -r "$(style_dir "$1")" "$user_styles/$1"
             touch "$user_styles/$1/.mocha-plasma"
+            [ -z "$fl" ] || recolour_style "$1" "$fl" "${ac:-auto}" || true   # keep an earlier "theme" choice
             echo "installed style $1 (System Settings → Colours & Themes → Plasma Style)" ;;
         *)
             f=$(widget_file "$1"); [ -n "$f" ] || { echo "unknown widget: $1" >&2; return 1; }
+            if [ ! -d "$user_widgets/$prefix.$1" ] && [ -d "/usr/share/plasma/plasmoids/$prefix.$1" ]; then
+                echo "widget $1 is already provided by a system package"; return 0
+            fi
             if [ -d "$user_widgets/$prefix.$1" ]; then
                 kpackagetool6 -t Plasma/Applet -u "$f" >/dev/null
                 echo "updated widget $1"
@@ -68,8 +160,25 @@ install_one() {
     esac
 }
 remove_one() {
-    case "$1" in
-        mocha-*) if [ -e "$user_styles/$1/.mocha-plasma" ]; then rm -rf "${user_styles:?}/$1" && echo "removed style $1"
+    known "$1" || { echo "unknown name: $1 (see: mocha-plasma list, mocha-plasma modules)" >&2; return 1; }
+    if is_module "$1"; then
+        is_installed "$1" || { echo "module $1 isn't installed"; return 0; }
+        if [ "$dry_run" = 1 ]; then bash "$modules_dir/$1/uninstall.sh" --dry-run; return; fi
+        bash "$modules_dir/$1/uninstall.sh" && echo "removed module $1 (your earlier files are back)"
+        return
+    fi
+    if [ "$dry_run" = 1 ]; then is_installed "$1" && echo "would remove $1" || echo "$1 isn't installed"; return; fi
+    if [ "$1" = dock ]; then
+        "$dock/uninstall.sh" --keep-style >/dev/null
+        echo "removed the Glossy Dock (panels that held only the dock now show a placeholder; delete them, or run $dock/uninstall.sh --remove-docks)"
+        return
+    fi
+    if is_kwin "$1"; then
+        if kpackagetool6 -t "$(kwin_type "$1")" -r "$(kwin_id "$1")" >/dev/null 2>&1; then echo "removed $1"; else echo "$1 isn't installed"; fi
+        return
+    fi
+    case "$(is_style "$1" && echo style)" in
+        style) if [ -e "$user_styles/$1/.mocha-plasma" ]; then rm -rf "${user_styles:?}/$1" && echo "removed style $1"
                  else echo "left style $1 alone: not installed by mocha-plasma"; fi ;;
         *) if [ -d "$user_widgets/$prefix.$1" ]; then
                kpackagetool6 -t Plasma/Applet -r "$prefix.$1" >/dev/null && echo "removed widget $1"
@@ -79,13 +188,28 @@ remove_one() {
     esac
 }
 expand() { if [ "${1:-}" = all ]; then all_names; else printf '%s\n' "$@"; fi; }
+# every name is checked before anything is done, so a typo changes nothing
+check_names() {
+    local n
+    for n in $(expand "$@"); do
+        known "$n" || { echo "unknown name: $n (see: mocha-plasma list, mocha-plasma modules); nothing was changed" >&2; exit 1; }
+    done
+}
+installed_modules() { local m; for m in $(module_names); do is_installed "$m" && echo "$m"; done; return 0; }
+
+# what the widgets keep outside Plasma's own config: calendar links (private!) and caches
+purge_data() {
+    if [ "$dry_run" = 1 ]; then echo "would delete calendar links and caches (~/.config/mocha-calendar, ~/.cache/mocha-*)"; return; fi
+    rm -rf "$HOME/.config/mocha-calendar" "$HOME/.cache/mocha-calendar" "$HOME/.cache/mocha-plasma"
+    echo "deleted calendar links and caches (~/.config/mocha-calendar, ~/.cache/mocha-*)"
+}
 
 # ---------------------------------------------------------------- the checklist
 pick() {
     local args=() chosen name
     if command -v kdialog >/dev/null && [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]; then
-        for name in $(all_names); do
-            title=$( [[ $name == mocha-* ]] && style_title "$name" || widget_title "$name" )
+        for name in $(all_names) $(module_names); do
+            title=$(title "$name")
             args+=("$name" "$title" "$(is_installed "$name" && echo on || echo off)")
         done
         chosen=$(kdialog --title "Mocha for Plasma" --geometry 760x520 \
@@ -94,18 +218,18 @@ pick() {
     else
         echo "Mocha for Plasma: type the numbers you want installed (space-separated), Enter to finish."
         local i=0 names=()
-        for name in $(all_names); do
+        for name in $(all_names) $(module_names); do
             i=$((i + 1)); names+=("$name")
-            title=$( [[ $name == mocha-* ]] && style_title "$name" || widget_title "$name" )
+            title=$(title "$name")
             printf '%3d  [%s] %s\n' "$i" "$(is_installed "$name" && echo x || echo ' ')" "$title"
         done
         read -r -p "> " nums
         chosen=""
         for n in $nums; do [ "$n" -ge 1 ] 2>/dev/null && [ "$n" -le "$i" ] && chosen+=" ${names[$((n - 1))]}"; done
     fi
-    for name in $(all_names); do
+    for name in $(all_names) $(module_names); do
         if [[ " $chosen " == *" $name "* ]]; then
-            is_installed "$name" && [[ $name == mocha-* ]] || install_one "$name"
+            is_installed "$name" && is_style "$name" || install_one "$name"
         elif is_installed "$name"; then
             remove_one "$name"
         fi
@@ -117,6 +241,15 @@ theme() {
     local flavour="${1:-}" accent="${2:-}"
     [[ " $FLAVOURS " == *" $flavour "* ]] || { echo "flavour: one of $FLAVOURS" >&2; exit 1; }
     [[ " $ACCENTS " == *" $accent "* ]] || { echo "accent: one of $ACCENTS" >&2; exit 1; }
+    local s active
+    active=$(kreadconfig6 --file plasmarc --group Theme --key name 2>/dev/null || true)
+    for s in $(style_names); do
+        recolour_style "$s" "$flavour" "$accent" || continue
+        echo "style $s set to $flavour / $accent"
+        if [ "$s" = "$active" ]; then   # Plasma caches style images: switch away and back to redraw
+            plasma-apply-desktoptheme default >/dev/null 2>&1 && plasma-apply-desktoptheme "$s" >/dev/null 2>&1 || true
+        fi
+    done
     qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "
         var n = 0;
         desktops().concat(panels()).forEach(function (c) {
@@ -132,20 +265,382 @@ theme() {
     echo
 }
 
+# The desktop colour scheme in Catppuccin (one generated file, replaced on each change), plus the
+# matching Kvantum theme when it's installed. "colors off" puts back the scheme you had before.
+colors() {
+    local schemes="${XDG_DATA_HOME:-$HOME/.local/share}/color-schemes" current
+    current=$(kreadconfig6 --file kdeglobals --group General --key ColorScheme 2>/dev/null || true)
+    if [ "${1:-}" = off ]; then
+        local previous; previous=$(cat "$state_dir/previous-colorscheme" 2>/dev/null) \
+            || { echo "mocha-plasma never changed your colour scheme: nothing to put back"; return 0; }
+        plasma-apply-colorscheme "$previous" >/dev/null && echo "colour scheme back to $previous"
+        rm -f "$schemes"/MochaPlasma*.colors "$state_dir/previous-colorscheme"
+        return
+    fi
+    local flavour="${1:-}" accent="${2:-mauve}"
+    [[ " $FLAVOURS " == *" $flavour "* ]] || { echo "colors: flavour is one of $FLAVOURS (or: colors off)" >&2; exit 1; }
+    [[ " $ACCENTS " == *" $accent "* && $accent != auto ]] || { echo "colors: accent is one of ${ACCENTS#auto }" >&2; exit 1; }
+    # remember what to go back to, once (not one of ours)
+    if [[ $current != MochaPlasma* ]] && [ ! -e "$state_dir/previous-colorscheme" ]; then
+        mkdir -p "$state_dir" && printf '%s\n' "${current:-BreezeDark}" >"$state_dir/previous-colorscheme"
+    fi
+    local id="MochaPlasma${flavour^}${accent^}"
+    python3 "$gen_colors" "$flavour" "$accent" "$schemes/$id.colors" >/dev/null
+    plasma-apply-colorscheme "$id" >/dev/null && echo "colour scheme: Catppuccin $flavour, $accent accent"
+    local f; for f in "$schemes"/MochaPlasma*.colors; do [ "$f" = "$schemes/$id.colors" ] || rm -f "$f"; done
+    # Kvantum, only if it's in use and the Catppuccin theme for this flavour and accent is installed
+    local kv="catppuccin-$flavour-$accent"
+    if command -v kvantummanager >/dev/null 2>&1 \
+        && { [ -d "/usr/share/Kvantum/$kv" ] || [ -d "${XDG_CONFIG_HOME:-$HOME/.config}/Kvantum/$kv" ]; }; then
+        kvantummanager --set "$kv" >/dev/null 2>&1 && echo "Kvantum theme: $kv"
+    fi
+}
+
+# Options of the Mocha Glass Alt+Tab switcher: rewrites Settings.qml in your installed copy.
+switcher() {
+    local f="$user_switcher/contents/ui/Settings.qml"
+    [ -f "$f" ] || { echo "install the switcher first: mocha-plasma install switcher" >&2; exit 1; }
+    case "${1:-show}" in
+        show) grep -E 'readonly property (string|color|int|bool) ' "$f" | sed -E 's/ *readonly property [a-z]+ //; s#[[:space:]]*//.*##'; return ;;
+        reset) cp "$root/kwin/tabbox/mocha_glass/contents/ui/Settings.qml" "$f"; echo "switcher back to the defaults" ;;
+        set) shift; [ $# -gt 0 ] || { echo "set what? e.g. mocha-plasma switcher set style=previews size=large accent=blue" >&2; exit 1; }
+             python3 "$root/tools/switcher-settings.py" "$f" "$@" || exit 1
+             echo "switcher updated" ;;
+        *) echo "switcher: show | set key=value … | reset" >&2; exit 1 ;;
+    esac
+    # KWin reads the switcher again on reconfigure; the change shows on the next Alt+Tab
+    qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
+}
+
+# Replace widgets from an older package (default: the org.cachyos.mocha* copies that cachyos-rice
+# shipped) with these, in place: same panel slot or desktop spot, same settings and shortcut,
+# system tray items included.
+migrate() {
+    local from="org.cachyos.mocha" apply=false
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --apply) [ "$dry_run" = 1 ] || apply=true ;;   # --dry-run: only show
+            --from) from="${2:?--from needs a widget id prefix}"; shift ;;
+            *) echo "migrate: unknown option $1" >&2; exit 1 ;;
+        esac
+        shift
+    done
+    [[ $from =~ ^[A-Za-z0-9._-]+$ ]] || { echo "migrate: --from must be a widget id prefix" >&2; exit 1; }
+    local known; known=$(widget_names | tr '\n' ' ')
+    local shell_api="qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript"
+    # shared by the scripts below; Plasma's print() adds no newline, so each prints once
+    local common="
+        var from = '$from', to = '$prefix.';
+        var known = '$known'.split(' ').filter(function (n) { return n; });
+        var renamed = { agenda: 'clock' };   // folded into another widget here
+        function containment(id) {
+            return desktops().concat(panels()).filter(function (c) { return c.id == id; })[0];
+        }
+        function rect(g) { return { x: g.x, y: g.y, width: g.width, height: g.height }; }
+        // copy lists into plain arrays: changing currentConfigGroup while walking Plasma's lists skips entries
+        function list(v) { return String(v || '').split(',').filter(function (s) { return s; }); }
+        function replacement(type) {   // null when type is not an old widget
+            if (type.indexOf(from) !== 0) return null;
+            var old = type.slice(from.length).replace(/^[.]/, ''), name = renamed[old] || old;
+            return { old: old, name: name, ok: known.indexOf(name) >= 0 };
+        }
+        // Plasma 6.8 keeps tray items inside the tray widget's own config, under Applets/<id>
+        function trayById(c, id) { return c && c.widgets('org.kde.plasma.systemtray').filter(function (t) { return t.id == id; })[0]; }
+        function trayItems(t) { t.currentConfigGroup = ['Applets']; return list(t.configGroups); }
+        function trayItem(t, plugin) {
+            return trayItems(t).filter(function (k) { t.currentConfigGroup = ['Applets', k]; return t.readConfig('plugin') == plugin; })[0];
+        }
+        function readTree(w, path, depth) {   // every key in a config group and its subgroups
+            w.currentConfigGroup = path;
+            var keys = list(w.configKeys), groups = list(w.configGroups), tree = { keys: {}, groups: {} };
+            keys.forEach(function (k) { w.currentConfigGroup = path; tree.keys[k] = w.readConfig(k); });
+            if (depth > 0) groups.forEach(function (g) { tree.groups[g] = readTree(w, path.concat([g]), depth - 1); });
+            return tree;
+        }
+        function writeTree(w, path, tree) {
+            w.currentConfigGroup = path;
+            for (var k in tree.keys) { w.currentConfigGroup = path; w.writeConfig(k, tree.keys[k]); }
+            for (var g in tree.groups) writeTree(w, path.concat([g]), tree.groups[g]);
+        }"
+
+    # 1. list (and with apply, take out) the old widgets, noting place, order, shortcut and settings
+    find_old() {
+        $shell_api "$common
+        var apply = $1, lines = [], jobs = [], left = 0;
+        function say(r, type, where) {
+            if (!r.ok) { lines.push('  keep    ' + type + ' in ' + where + ': no replacement here'); left++; return false; }
+            lines.push('  ' + (apply ? 'replace ' : 'would replace ') + type + ' -> ' + to + r.name + ' in ' + where);
+            return true;   // both passes read everything; only the apply pass changes anything
+        }
+        function fromTray(c, t, where) {
+            var swap = {};
+            trayItems(t).forEach(function (k) {
+                t.currentConfigGroup = ['Applets', k];
+                var type = String(t.readConfig('plugin') || ''), r = replacement(type);
+                if (!r || !say(r, type, 'the system tray of ' + where)) return;
+                swap[type] = to + r.name;
+                // only its groups (settings, shortcut): the keys beside them are the tray's bookkeeping
+                jobs.push({ c: c.id, tray: t.id, oldType: type, name: r.name, groups: readTree(t, ['Applets', k], 3).groups });
+            });
+            // the tray loads what its lists name, so swapping the ids drops the old item and loads the new one
+            t.currentConfigGroup = ['General'];
+            var keys = list(t.configKeys);
+            ['extraItems', 'knownItems', 'hiddenItems', 'shownItems'].forEach(function (key) {
+                if (keys.indexOf(key) < 0) return;
+                t.currentConfigGroup = ['General'];
+                var v = list(t.readConfig(key)), changed = false;
+                v = v.map(function (s) { if (swap[s]) { changed = true; return swap[s]; } return s; });
+                if (changed && apply) t.writeConfig(key, v);
+            });
+        }
+        var gone = [];   // removed only after every index is read: a removal renumbers the rest at once
+        desktops().concat(panels()).forEach(function (c) {
+            var where = (c.type === 'org.kde.panel' ? 'panel ' : 'desktop ') + c.id;
+            c.widgets().forEach(function (w) {
+                if (w.type === 'org.kde.plasma.systemtray') { fromTray(c, w, where); return; }
+                var r = replacement(w.type);
+                if (!r || !say(r, w.type, where)) return;
+                var cfg = {}, groups = ['General'];
+                list(w.configGroups).forEach(function (g) { if (groups.indexOf(g) < 0) groups.push(g); });
+                groups.forEach(function (g) {
+                    w.currentConfigGroup = [g];
+                    cfg[g] = {};
+                    list(w.configKeys).forEach(function (k) { w.currentConfigGroup = [g]; cfg[g][k] = w.readConfig(k); });
+                });
+                jobs.push({ c: c.id, panel: c.type === 'org.kde.panel', g: rect(w.geometry),
+                            idx: typeof w.index === 'number' ? w.index : -1, sc: String(w.globalShortcut || ''),
+                            oldType: w.type, name: r.name, agenda: r.name !== r.old, cfg: cfg });
+                gone.push(w);
+            });
+        });
+        if (apply) gone.forEach(function (w) { w.remove(); });
+        print(JSON.stringify({ lines: lines, jobs: jobs, left: left }));"
+    }
+    local found count
+    found=$(find_old false) || return 1
+    count=$(python3 -c 'import json,sys; print(len(json.loads(sys.argv[1])["jobs"]))' "$found")
+    if ! $apply || [ "$count" = 0 ]; then
+        python3 -c 'import json,sys; r=json.loads(sys.argv[1]); r["lines"] and print("\n".join(r["lines"]))' "$found"
+        echo "$count widget(s) to replace."
+        [ "$count" = 0 ] || echo "Run again with --apply to do it."
+        return 0
+    fi
+    # a record of what is about to be taken out (each widget's place, settings and shortcut), written
+    # before anything changes, for putting things back by hand if a step below fails
+    local state="${XDG_STATE_HOME:-$HOME/.local/state}/mocha-plasma"
+    local backup; backup="$state/migrate-$(date +%Y%m%d-%H%M%S).json"
+    mkdir -p "$state" && printf '%s\n' "$found" >"$backup" || { echo "migrate: could not write $backup; nothing changed" >&2; return 1; }
+    for n in $known; do
+        kpackagetool6 -t Plasma/Applet -s "$prefix.$n" >/dev/null 2>&1 || install_one "$n" >/dev/null
+    done
+    found=$(find_old true) || return 1
+    python3 -c 'import json,sys; r=json.loads(sys.argv[1]); r["lines"] and print("\n".join(r["lines"]))' "$found"
+    sleep 1   # let Plasma finish removing them: a card still being removed holds its spot
+
+    # 2. a desktop places a card a little off the point it's given: measure that per desktop
+    # with a throwaway Mocha Well at the first card's spot, to correct for it
+    local offsets
+    offsets=$($shell_api "$common
+        var r = $found, off = {};
+        r.jobs.forEach(function (j) {
+            if (j.panel || j.tray || off[j.c]) return;
+            var n = containment(j.c).addWidget(to + 'well', j.g.x, j.g.y, j.g.width, j.g.height);
+            off[j.c] = n ? { x: n.geometry.x - j.g.x, y: n.geometry.y - j.g.y } : { x: 0, y: 0 };
+            if (n) n.remove();
+        });
+        print(JSON.stringify(off));") || offsets="{}"
+    sleep 1
+
+    # 3. add the replacements. A panel keeps an explicit order, so each goes back to its old index,
+    # lowest first; given a position instead, a narrow widget like the Well can land after its
+    # neighbour (and a position would override the index). Desktop cards go back to their spots
+    $shell_api "$common
+        var r = $found, off = $offsets, done = 0, failed = [];
+        var jobs = r.jobs.filter(function (j) { return !j.tray; });
+        jobs.sort(function (a, b) {
+            if (a.c != b.c) return a.c - b.c;
+            if (a.panel && a.idx >= 0 && b.idx >= 0) return a.idx - b.idx;
+            return a.g.x - b.g.x || a.g.y - b.g.y;
+        });
+        jobs.forEach(function (j) {
+            var c = containment(j.c), o = off[j.c] || { x: 0, y: 0 }, g = j.g;
+            var byIndex = j.panel && j.idx >= 0;
+            var n = c && (byIndex ? c.addWidget(to + j.name) : c.addWidget(to + j.name, g.x - o.x, g.y - o.y, g.width, g.height));
+            if (!n) { failed.push(j.oldType); return; }
+            if (byIndex) n.index = j.idx;
+            if (j.sc) n.globalShortcut = j.sc;
+            for (var grp in j.cfg) {
+                for (var k in j.cfg[grp]) { n.currentConfigGroup = [grp]; n.writeConfig(k, j.cfg[grp][k]); }
+            }
+            if (j.agenda) {   // an Agenda card becomes a clock card listing its days, grouped by day
+                n.currentConfigGroup = ['General'];
+                n.writeConfig('groupByDay', true);
+                n.writeConfig('eventDays', Number((j.cfg.General || {}).days) || 3);
+                n.writeConfig('maxEvents', 8);
+            }
+            done++;
+        });
+        print(done + ' widget(s) replaced' + (r.left ? ', ' + r.left + ' kept' : '')
+              + (failed.length ? '. Could not add replacements for: ' + failed.join(', ') : ''));" \
+        || { echo; echo "migrate: adding the replacements failed; what was removed is saved in $backup" >&2; return 1; }
+    echo
+
+    # 4. tray items: the tray loads the new ones itself; once each shows up, give it the old one's
+    # settings and shortcut. Plasma reads those when it starts, so they apply after the next login.
+    # The tray hears of a widget installed after Plasma started only from kpackagetool's D-Bus
+    # signal, and looks it up in a package list Plasma caches for a while; so until it shows up,
+    # send that signal again now and then (updating the package in place sends it)
+    if python3 -c 'import json,sys; sys.exit(not any(j.get("tray") for j in json.loads(sys.argv[1])["jobs"]))' "$found"; then
+        local res="" try id
+        for try in $(seq 60); do
+            if [[ $res == waiting* ]] && (( try % 5 == 0 )); then
+                [ "$try" != 5 ] || echo "waiting for the system tray to load ${res#waiting } (up to a minute)…"
+                for id in ${res#waiting }; do install_one "${id#"$prefix".}" >/dev/null 2>&1 || true; done
+            fi
+            res=$($shell_api "$common
+                var r = $found, done = 0, waiting = [], carried = false;
+                r.jobs.forEach(function (j) {
+                    if (!j.tray) return;
+                    var t = trayById(containment(j.c), j.tray), k = t && trayItem(t, to + j.name);
+                    if (!k) { waiting.push(to + j.name); return; }
+                    writeTree(t, ['Applets', k], { keys: {}, groups: j.groups });
+                    for (var g in j.groups) carried = true;
+                    done++;
+                });
+                print(waiting.length ? 'waiting ' + waiting.join(' ')
+                      : done + ' tray item(s) replaced' + (carried ? '; their settings and shortcuts apply after you log out and back in' : ''));") || res=""
+            [[ $res == waiting* || -z $res ]] || break
+            sleep 1
+        done
+        if [[ $res == waiting* || -z $res ]]; then
+            echo "migrate: the tray did not load ${res#waiting }; its old settings are saved in $backup" >&2
+        else
+            echo "$res"
+        fi
+    fi
+    echo "(what was replaced is saved in $backup)"
+}
+
+# ---------------------------------------------------------------- modules and config
+modules_list() {
+    local m deps missing d
+    [ -n "$(module_names)" ] || { echo "no modules in $modules_dir"; return; }
+    for m in $(module_names); do
+        printf '%-16s %s %s\n' "$m" "$(is_installed "$m" && echo '✓  ' || echo '   ')" "$(module_title "$m")"
+        deps=$(module_field "$m" depends); missing=""
+        if command -v pacman >/dev/null 2>&1; then
+            for d in $deps; do pacman -Qq "$d" >/dev/null 2>&1 || missing+=" $d"; done
+        fi
+        [ -z "$missing" ] || printf '%20s needs:%s\n' "" "$missing"
+        [ "$(module_field "$m" network)" = false ] || printf '%20s uses the network (see modules/%s/README.md)\n' "" "$m"
+    done
+}
+
+# Set up what config.toml lists. Each step runs on its own: one that fails is reported, the rest go on.
+apply() {
+    local file="${1:-${XDG_CONFIG_HOME:-$HOME/.config}/mocha-plasma/config.toml}" plan line key val failed=0
+    if [ ! -f "$file" ]; then
+        echo "no config at $file; start from the example:" >&2
+        echo "  mkdir -p ${file%/*} && cp $root/config.example.toml $file" >&2
+        exit 1
+    fi
+    plan=$(python3 - "$file" "$FLAVOURS" "$ACCENTS" <<'PY'
+import sys, tomllib
+path, flavours, accents = sys.argv[1], sys.argv[2].split(), sys.argv[3].split()
+try:
+    c = tomllib.load(open(path, "rb"))
+except (OSError, tomllib.TOMLDecodeError) as e:
+    sys.exit(f"{path}: {e}")
+def names(key):
+    v = c.get(key, [])
+    if not isinstance(v, list) or not all(isinstance(x, str) and x.replace("-", "").isalnum() for x in v):
+        sys.exit(f"{path}: {key} must be a list of names")
+    return v
+known = {"flavour", "accent", "install", "modules", "style", "colors", "switcher"}
+for k in c:
+    if k not in known:
+        sys.exit(f"{path}: unknown key {k!r} (known: {', '.join(sorted(known))})")
+fl, ac = c.get("flavour"), c.get("accent", "mauve")
+if fl is not None and fl not in flavours: sys.exit(f"{path}: flavour is one of {' '.join(flavours)}")
+if ac not in accents: sys.exit(f"{path}: accent is one of {' '.join(accents)}")
+for n in names("install"): print("install", n)
+for n in names("modules"): print("install", n)
+for k, v in c.get("switcher", {}).items():
+    v = ("on" if v else "off") if isinstance(v, bool) else str(v)
+    if not (k.isalnum() and v.replace("#", "").isalnum()): sys.exit(f"{path}: bad switcher option {k}")
+    print("switcher", f"{k}={v}")
+if fl: print("theme", fl, ac)
+style = c.get("style", "")
+if style:
+    if not isinstance(style, str) or not style.replace("-", "").isalnum(): sys.exit(f"{path}: bad style")
+    print("style", style)
+if c.get("colors") is True and fl: print("colors", fl, "mauve" if ac == "auto" else ac)
+PY
+) || exit 1
+    local sw=()
+    while read -r key val; do
+        [ "$key" = switcher ] && sw+=("$val")
+    done <<<"$plan"
+    while read -r key val; do
+        [ -n "$key" ] || continue
+        case "$key" in
+            install) install_one "$val" || failed=1 ;;
+            switcher) continue ;;
+            theme) if [ "$dry_run" = 1 ]; then echo "would recolour styles and widgets: $val"
+                   else (theme $val) || { echo "apply: recolouring failed (is Plasma running?)" >&2; failed=1; }; fi ;;
+            style) if [ "$dry_run" = 1 ]; then echo "would make $val the panel style"
+                   else plasma-apply-desktoptheme "$val" >/dev/null 2>&1 && echo "panel style: $val" \
+                        || { echo "apply: couldn't make $val the panel style (installed?)" >&2; failed=1; }; fi ;;
+            colors) if [ "$dry_run" = 1 ]; then echo "would set the colour scheme: $val"
+                    else (colors $val) || failed=1; fi ;;
+        esac
+    done <<<"$plan"
+    if [ ${#sw[@]} -gt 0 ]; then
+        if [ "$dry_run" = 1 ]; then echo "would set switcher options: ${sw[*]}"
+        else (switcher set "${sw[@]}") || failed=1; fi
+    fi
+    [ $failed = 0 ] || { echo "apply: some steps failed (above); the rest were done" >&2; return 1; }
+}
+
+dry_run=0
+args=()
+for a in "$@"; do [ "$a" = --dry-run ] && dry_run=1 || args+=("$a"); done
+set -- "${args[@]+"${args[@]}"}"
+if [ "$dry_run" = 1 ]; then
+    case "${1:-pick}" in
+        theme|colors|colours|switcher|add-dock)
+            echo "$1 has no --dry-run: it changes the desktop straight away (run it without --dry-run)" >&2; exit 2 ;;
+    esac
+fi
+
 case "${1:-pick}" in
     pick) pick ;;
     install) shift; [ $# -gt 0 ] || { echo "install what? see: mocha-plasma list" >&2; exit 1; }
+             check_names "$@"
              for n in $(expand "$@"); do install_one "$n"; done ;;
     update) for n in $(all_names); do
-                if [[ $n == mocha-* ]]; then [ -e "$user_styles/$n/.mocha-plasma" ] && install_one "$n"
+                if [ "$n" = dock ]; then [ -d "$user_widgets/$dock_id" ] && install_one dock
+                elif is_style "$n"; then [ -e "$user_styles/$n/.mocha-plasma" ] && install_one "$n"
+                elif is_kwin "$n"; then is_installed "$n" && install_one "$n"
                 else [ -d "$user_widgets/$prefix.$n" ] && install_one "$n"; fi
-            done; true ;;
-    remove|uninstall) shift; for n in $(expand "$@"); do remove_one "$n"; done ;;
+            done
+            for n in $(installed_modules); do install_one "$n"; done; true ;;
+    remove|uninstall) shift; purge=0
+             [ "${1:-}" = --purge ] && { purge=1; shift; }
+             check_names "$@"
+             for n in $(expand "$@"); do remove_one "$n"; done
+             [ "${1:-}" != all ] || for n in $(installed_modules); do remove_one "$n"; done
+             [ $purge = 1 ] && purge_data; true ;;
     list) for n in $(all_names); do
-              printf '%-14s %-3s %s\n' "$n" "$(is_installed "$n" && echo '✓' || echo '')" \
-                     "$( [[ $n == mocha-* ]] && style_title "$n" || widget_title "$n" )"
+              printf '%-14s %s %s\n' "$n" "$(is_installed "$n" && echo '✓  ' || echo '   ')" "$(title "$n")"
           done ;;
+    modules) modules_list ;;
+    apply) shift; apply "$@" ;;
     theme) shift; theme "$@" ;;
-    -h|--help|help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//' ;;
+    migrate) shift; migrate "$@" ;;
+    switcher) shift; switcher "$@" ;;
+    colors|colours) shift; colors "$@" ;;
+    add-dock) "$dock/install.sh" --no-style --add-dock | { grep -E '^screen' || true; } ;;
+    -h|--help|help) sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//' ;;
     *) echo "unknown command: $1 (try: mocha-plasma help)" >&2; exit 1 ;;
 esac

@@ -13,6 +13,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 COMMON = ["MochaPalette.qml", "ConfigAppearance.qml", "GlassCard.qml"]
+# helper scripts shared by several widgets: one copy in common/code, copied in at build time
+SHARED_CODE = {
+    "media": ["mocha-raise", "mocha-continue-here"],
+    "nowplaying": ["mocha-raise", "mocha-continue-here"],
+}
 
 
 def build(name):
@@ -24,8 +29,13 @@ def build(name):
     shutil.copytree(src, out)
     for f in COMMON:
         shutil.copy2(ROOT / "common" / f, out / "contents/ui" / f)
+    for f in SHARED_CODE.get(name, []):
+        (out / "contents/code").mkdir(exist_ok=True)
+        shutil.copy2(ROOT / "common/code" / f, out / "contents/code" / f)
     dist = ROOT / "dist"
     dist.mkdir(exist_ok=True)
+    for old in dist.glob(f"{wid}-*.plasmoid"):  # one version per widget, so the CLI never picks a stale one
+        old.unlink()
     pkg = dist / f"{wid}-{meta['KPlugin']['Version']}.plasmoid"
     with zipfile.ZipFile(pkg, "w", zipfile.ZIP_DEFLATED) as z:
         for f in sorted(out.rglob("*")):

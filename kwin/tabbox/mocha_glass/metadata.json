@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "KWin/WindowSwitcher",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "akanbaz"
+            }
+        ],
+        "Description": "Catppuccin glass card: app icons in wrapping rows (or window previews), the selected one outlined in your accent",
+        "Icon": "preferences-system-windows-switcher-thumbnail-grid",
+        "Id": "mocha_glass",
+        "License": "GPL-2.0-or-later",
+        "Name": "Mocha Glass",
+        "Version": "0.2.0",
+        "Website": "https://github.com/akanbaz/mocha-plasma",
+        "BugReportUrl": "https://github.com/akanbaz/mocha-plasma/issues"
+    },
+    "X-Plasma-API": "declarativeappletscript"
+}

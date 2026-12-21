@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  lint-and-build:
+    name: Lint and build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y shellcheck
+      - name: Lint the mocha-plasma command
+        run: |
+          bash -n mocha-plasma
+          shellcheck -S warning mocha-plasma
+      - name: Build the widgets
+        run: python3 tools/build.py
+      - name: All local checks (syntax, styles, module contracts, CLI)
+        run: ./tools/check.sh
+      - name: Lint the dock
+        run: ./dock/scripts/lint.sh
+      - name: Build the dock release files
+        run: ./dock/scripts/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: |
+            dist/
+            dock/dist/
+
+  plasma:
+    name: Plasma (Arch Linux, current Plasma)
+    runs-on: ubuntu-24.04
+    container: archlinux:latest
+    # Runs the dock in a real, headless Plasma session. GitHub's runners have no GPU, so the
+    # steps that open app windows are skipped here; run dock/scripts/smoke-test.sh locally too.
+    steps:
+      - name: Install Plasma
+        run: |
+          pacman -Syu --noconfirm --needed git python sudo dbus mesa \
+            plasma-desktop plasma-workspace kwin kpackage kpipewire plasma5support \
+            qt6-declarative qt6-tools systemsettings konsole spectacle breeze libcap
+          # kwin_wayland ships with a file capability (CAP_SYS_NICE); containers refuse to
+          # run such binaries for an unprivileged user, so drop it in this throwaway image.
+          setcap -r /usr/bin/kwin_wayland
+      - uses: actions/checkout@v4
+      - name: Lint the dock, type-checking QML against Plasma's modules
+        run: ./dock/scripts/lint.sh
+      - name: Smoke test the dock in a headless Plasma session
+        run: |
+          useradd -m tester
+          chown -R tester "$GITHUB_WORKSPACE"
+          # No screenshot here: capturing the screen crashes KWin's software renderer.
+          sudo -u tester env XDG_RUNTIME_DIR=/tmp SMOKE_LOG_DIR="$GITHUB_WORKSPACE/smoke-logs" ./dock/scripts/smoke-test.sh
+      - name: Test widget migration in a headless Plasma session
+        run: |
+          python3 tools/build.py
+          chown -R tester "$GITHUB_WORKSPACE"
+          sudo -u tester env XDG_RUNTIME_DIR=/tmp ./tools/test-migrate.sh
+      - name: Test the panel layout templates in a headless Plasma session
+        run: sudo -u tester env XDG_RUNTIME_DIR=/tmp ./tools/test-panel-layouts.sh
+      - name: Test the clipboard's KWin helper against a virtual KWin
+        run: |
+          pacman -S --noconfirm --needed python-gobject
+          sudo -u tester env XDG_RUNTIME_DIR=/tmp ./tools/test-kwin-ask.sh
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: smoke-logs
+          path: smoke-logs/
+          if-no-files-found: ignore

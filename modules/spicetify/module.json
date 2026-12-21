@@ -1,0 +1,21 @@
+{
+  "id": "spicetify",
+  "title": "Spicetify",
+  "description": "Catppuccin theme for Spotify via Spicetify, downloaded from upstream at a pinned commit and checksum-verified; follows your flavour.",
+  "depends": [
+    "spicetify-cli",
+    "curl"
+  ],
+  "optdepends": [
+    "spotify-launcher"
+  ],
+  "network": true,
+  "files": [
+    ".config/spicetify/Themes/catppuccin/color.ini",
+    ".config/spicetify/Themes/catppuccin/user.css",
+    ".config/spicetify/Themes/catppuccin/theme.js",
+    ".config/spicetify/Themes/catppuccin/LICENSE",
+    ".config/spicetify/Themes/catppuccin/assets/",
+    ".config/spicetify/config-xpui.ini"
+  ]
+}

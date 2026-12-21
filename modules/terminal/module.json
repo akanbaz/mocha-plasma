@@ -1,0 +1,23 @@
+{
+  "id": "terminal",
+  "title": "Terminal",
+  "description": "Catppuccin Mocha Starship prompt, Alacritty and Konsole look, fish Starship hook, and a generic fastfetch layout.",
+  "depends": [
+    "starship",
+    "alacritty",
+    "fish",
+    "fastfetch",
+    "konsole",
+    "ttf-jetbrains-mono-nerd"
+  ],
+  "optdepends": [],
+  "network": false,
+  "files": [
+    ".config/starship.toml",
+    ".config/alacritty/alacritty.toml",
+    ".config/fish/conf.d/starship.fish",
+    ".local/share/konsole/Fish.profile",
+    ".local/share/konsole/CatppuccinMocha.colorscheme",
+    ".config/fastfetch/config.jsonc"
+  ]
+}

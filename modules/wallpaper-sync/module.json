@@ -1,0 +1,19 @@
+{
+  "id": "wallpaper-sync",
+  "title": "Wallpaper Sync",
+  "description": "Keep the same wallpaper across all KDE Plasma 6 monitors and the lock screen, with Variety plugin support and a non-image plugin guard.",
+  "depends": [
+    "qdbus6",
+    "plasma-workspace",
+    "python"
+  ],
+  "optdepends": [
+    "python-gobject",
+    "variety"
+  ],
+  "network": false,
+  "files": [
+    ".local/bin/mocha-wallpaper-sync",
+    ".config/systemd/user/mocha-wallpaper-sync.service"
+  ]
+}

@@ -7,12 +7,12 @@
             }
         ],
         "Category": "Plasma Theme",
-        "Description": "Mocha liquid-glass panels matching the Surfboard dock, for the Mocha Surf panel theme",
+        "Description": "Liquid-glass panels made to match the Surfboard dock",
         "EnabledByDefault": true,
         "Id": "mocha-surf",
         "License": "GPL-2.0-or-later",
         "Name": "Mocha Surf",
-        "Version": "0.1.0",
+        "Version": "0.2.0",
         "Website": "https://github.com/akanbaz/mocha-plasma",
         "BugReportUrl": "https://github.com/akanbaz/mocha-plasma/issues"
     },

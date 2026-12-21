@@ -1,0 +1,33 @@
+# Mocha for Plasma: your whole setup in one file.
+#
+#   cp /usr/share/mocha-plasma/config.example.toml ~/.config/mocha-plasma/config.toml
+#   mocha-plasma apply --dry-run      show what it would do
+#   mocha-plasma apply                do it (safe to run again: it only installs and recolours)
+#
+# Everything is optional: delete a line and apply leaves that part of your desktop alone.
+# Names come from "mocha-plasma list" (widgets, dock, panel styles, KWin add-ons) and
+# "mocha-plasma modules" (modules change dotfiles; each backs up what it replaces, and
+# "mocha-plasma remove <module>" puts the originals back).
+
+# Catppuccin flavour (frappe, macchiato, mocha) and accent (or "auto" to follow the desktop's)
+flavour = "mocha"
+accent = "mauve"
+
+# what to install: widgets, "dock", panel styles, "springscale", "switcher"
+install = ["clock", "stats", "weather", "media", "dock", "mocha-surf", "springscale", "switcher"]
+
+# opt-in modules (they replace files in your home folder; originals are backed up)
+modules = []                  # e.g. ["panel-layouts", "terminal", "wallpaper-sync", "spicetify", "easyeffects"]
+
+# make a panel style the active one ("" or no line: keep yours)
+style = ""
+
+# also set the desktop colour scheme (and Kvantum, if its Catppuccin theme is installed)
+colors = false
+
+# Mocha Glass Alt+Tab switcher options (needs "switcher" in install)
+[switcher]
+style = "icons"               # icons | previews
+size = "medium"               # small | medium | large
+columns = 8
+title = true

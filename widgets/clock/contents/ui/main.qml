@@ -72,7 +72,8 @@ PlasmoidItem {
     }
     function refreshEvents() {
         requestSeq++;
-        ical.connectSource(root.codeCmd("mocha-ical") + " 14 " + Plasmoid.configuration.maxEvents + " # " + requestSeq);
+        ical.connectSource(root.codeCmd("mocha-ical") + " " + Math.max(1, Plasmoid.configuration.eventDays) + " "
+                         + Plasmoid.configuration.maxEvents + " # " + requestSeq);
     }
     Component.onCompleted: refreshEvents()
     // Mocha Tweaks bumps linkVersion after saving a new link: refresh at once
@@ -83,13 +84,21 @@ PlasmoidItem {
     Timer { interval: 15 * 60 * 1000; running: true; repeat: true; onTriggered: root.refreshEvents() }
 
     // "Today 14:00", "Tue 09:30", "Today · all day"
-    function whenText(ev) {
+    readonly property bool groupByDay: Plasmoid.configuration.groupByDay
+    function dayText(ev) {
         const d = new Date(ev.start);
         const today = new Date(root.now.getFullYear(), root.now.getMonth(), root.now.getDate());
         const day = new Date(d.getFullYear(), d.getMonth(), d.getDate());
         const diff = Math.round((day - today) / 86400000);
-        const label = diff <= 0 ? "Today" : diff === 1 ? "Tomorrow" : Qt.formatDate(d, "ddd d");
-        return label + (ev.allDay ? " · all day" : "  " + Qt.formatTime(d, Plasmoid.configuration.use24h ? "HH:mm" : "h:mm ap"));
+        return diff <= 0 ? "Today" : diff === 1 ? "Tomorrow" : Qt.formatDate(d, root.groupByDay ? "dddd d MMMM" : "ddd d");
+    }
+    function timeText(ev) {
+        return ev.allDay ? "all day" : Qt.formatTime(new Date(ev.start), Plasmoid.configuration.use24h ? "HH:mm" : "h:mm ap");
+    }
+    // grouped: the day goes in a heading above that day's events, so a row shows only the time
+    function whenText(ev) {
+        return root.groupByDay ? timeText(ev)
+             : dayText(ev) + (ev.allDay ? " · all day" : "  " + timeText(ev));
     }
 
     toolTipMainText: Qt.formatDate(now, "dddd d MMMM yyyy")
@@ -169,8 +178,21 @@ PlasmoidItem {
                 visible: root.events.length > 0
                 Repeater {
                     model: root.events
-                    delegate: RowLayout {
+                    delegate: ColumnLayout {
                         required property var modelData
+                        required property int index
+                        Layout.fillWidth: true
+                        spacing: 2
+                        QQC2.Label {   // day heading, when grouping by day
+                            visible: root.groupByDay
+                                     && (index === 0 || root.dayText(root.events[index - 1]) !== root.dayText(modelData))
+                            Layout.topMargin: index === 0 ? 0 : Kirigami.Units.smallSpacing
+                            text: root.dayText(modelData)
+                            color: pal.accentColor
+                            font.pointSize: Kirigami.Theme.smallFont.pointSize
+                            font.weight: Font.DemiBold
+                        }
+                    RowLayout {
                         Layout.fillWidth: true
                         spacing: Kirigami.Units.smallSpacing
                         Rectangle {
@@ -190,6 +212,7 @@ PlasmoidItem {
                             font.pointSize: Kirigami.Theme.smallFont.pointSize + 0.5
                             elide: Text.ElideRight
                         }
+                    }
                     }
                 }
             }

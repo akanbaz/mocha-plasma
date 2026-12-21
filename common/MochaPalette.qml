@@ -10,9 +10,9 @@
 
     and use pal.text, pal.green, pal.accentColor, pal.glass(0.92) …
     accent "auto" follows the desktop: the Plasma accent colour, matched to the nearest Catppuccin
-    accent. Optional: a Mocha Glass profile in ~/.cache/mocha-tweaks/glass-state.ini (from the
-    author's Mocha Tweaks app) sets the accent and pal.windowRadius, pal.cardRadius,
-    pal.dockRadius and pal.borderAlpha; without it the defaults below are used.
+    accent. Optional: a Mocha Glass profile in ~/.cache/mocha-tweaks/glass-state.ini (written by
+    the Mocha Tweaks settings app, tweaks/ in this project) sets the accent and pal.windowRadius,
+    pal.cardRadius, pal.dockRadius and pal.borderAlpha; without it the defaults below are used.
     Colours: Catppuccin (https://catppuccin.com), MIT licence.
 */
 import QtQuick
@@ -127,6 +127,8 @@ QtObject {
         if (!isNaN(dr)) dockRadius = dr;
         const ba = Number(_stateCfg.value("borderAlpha", 0.12));
         if (!isNaN(ba)) borderAlpha = ba;
+        // without a profile there's little to watch for: check rarely until one appears
+        _hasProfile = _stateCfg.value("accent", "") !== "" || _stateCfg.value("windowRadius", "") !== "";
         const ac = String(_stateCfg.value("accent", ""));
         const an = String(_stateCfg.value("accentName", ""));
         if (/^#[0-9a-fA-F]{6}$/.test(ac)) {
@@ -157,8 +159,12 @@ QtObject {
         return best;
     }
 
+    // QML can't watch a file, so look again now and then. QSettings.sync() only re-reads the
+    // file when it changed on disk (one stat, no process started); 3 s with a Mocha Tweaks
+    // profile so its changes show quickly, 30 s without one.
+    property bool _hasProfile: false
     property Timer _stateTimer: Timer {
-        interval: 3000
+        interval: pal._hasProfile ? 3000 : 30000
         running: true
         repeat: true
         triggeredOnStart: true

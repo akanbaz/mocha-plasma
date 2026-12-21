@@ -178,7 +178,7 @@ PlasmoidItem {
                 content.popupWidth = v[6];
                 content.popupHeight = v[7];
             }
-            if (v.length >= 6 && v.slice(0, 6).every(n => isFinite(n))) {
+            if (v.length >= 6 && v.slice(0, 6).every(n => isFinite(n)) && v[4] > 0 && v[5] > 0) {
                 root.showAt(v[0], v[1], v[2], v[3], v[4], v[5]);
             } else {
                 root.showOnPrimaryScreen();

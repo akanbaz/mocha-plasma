@@ -1,0 +1,40 @@
+#!/bin/bash
+# Hold the login screen back until a docked external monitor is connected, so the greeter opens
+# on it instead of the laptop panel. Returns at once when one is connected, after a second when no
+# USB-C dock is attached (a laptop-only boot isn't slowed), and after 5 s at most.
+# Install and undo: see docs/system-tuning.md ("Login screen on the external monitor").
+set -euo pipefail
+
+TIMEOUT_SECS="${WAIT_EXTERNAL_DISPLAY_TIMEOUT:-5}"
+POLL=0.1
+UNDOCKED_GRACE_SECS=1
+
+external_connected() {
+    local dir name status
+    for dir in /sys/class/drm/*; do
+        [[ -f "$dir/status" ]] || continue
+        name="${dir##*/}"
+        case "$name" in
+            *eDP* | *LVDS* | *DSI*) continue ;;
+        esac
+        read -r status <"$dir/status" || continue
+        [[ "$status" == connected ]] && return 0
+    done
+    return 1
+}
+
+typec_partner() {
+    compgen -G '/sys/class/typec/port*-partner' >/dev/null
+}
+
+start=$SECONDS
+while true; do
+    external_connected && exit 0
+    elapsed=$((SECONDS - start))
+    ((elapsed < TIMEOUT_SECS)) || exit 0
+    # no USB-C partner after a short grace period: a laptop-only boot, don't wait
+    if ! typec_partner && ((elapsed >= UNDOCKED_GRACE_SECS)); then
+        exit 0
+    fi
+    sleep "$POLL"
+done

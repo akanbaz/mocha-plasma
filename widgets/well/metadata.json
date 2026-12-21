@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "akanbaz"
+            }
+        ],
+        "Category": "Windows and Tasks",
+        "Description": "A soft glass backdrop behind the widgets after it in a panel, so a group of widgets reads as one",
+        "Icon": "view-split-left-right",
+        "Id": "io.github.akanbaz.mocha.well",
+        "License": "GPL-2.0-or-later",
+        "Name": "Mocha Well",
+        "Version": "0.2.0",
+        "Website": "https://github.com/akanbaz/mocha-plasma",
+        "BugReportUrl": "https://github.com/akanbaz/mocha-plasma/issues"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

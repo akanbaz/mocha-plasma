@@ -1,0 +1,22 @@
+{
+    "KPackageStructure": "Plasma/LayoutTemplate",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Anand Kumar Anbazhagan"
+            }
+        ],
+        "Category": "",
+        "Description": "The Islands top bar that dodges windows, made for the Mocha Surf panel style",
+        "EnabledByDefault": true,
+        "Id": "io.github.akanbaz.mocha.panel.surf",
+        "License": "GPL-2.0-or-later",
+        "Name": "Mocha Surf",
+        "Version": "0.2.0",
+        "Website": "https://github.com/akanbaz/mocha-plasma"
+    },
+    "X-Plasma-ContainmentCategories": [
+        "panel"
+    ],
+    "X-Plasma-Shell": "plasmashell"
+}

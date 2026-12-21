@@ -1,0 +1,20 @@
+{
+  "id": "easyeffects",
+  "title": "EasyEffects presets",
+  "description": "JackHack96's EasyEffects output presets (Perfect EQ, Boosted, Dolby Atmos and more), downloaded from upstream at a pinned commit and checksum-verified; never selects one for you.",
+  "depends": [
+    "easyeffects",
+    "curl"
+  ],
+  "optdepends": [],
+  "network": true,
+  "files": [
+    ".local/share/easyeffects/output/Advanced Auto Gain.json",
+    ".local/share/easyeffects/output/Boosted.json",
+    ".local/share/easyeffects/output/Dolby Atmos.json",
+    ".local/share/easyeffects/output/Loudness+Autogain.json",
+    ".local/share/easyeffects/output/Perfect EQ.json",
+    ".local/share/easyeffects/output/Speaker Sync.json",
+    ".local/share/easyeffects/JackHack96-presets-LICENSE"
+  ]
+}

@@ -1,0 +1,24 @@
+{
+    "KPackageStructure": "KWin/Effect",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "akanbaz"
+            },
+            {
+                "Name": "Vlad Zahorodnii (KWin Scale, which this is based on)"
+            }
+        ],
+        "Category": "Window Open/Close Animation",
+        "Description": "Windows spring open with a slight overshoot and shrink away quickly on close",
+        "EnabledByDefault": false,
+        "Id": "springscale",
+        "License": "GPL-2.0-or-later",
+        "Name": "Spring Scale",
+        "Version": "0.2.0",
+        "Website": "https://github.com/akanbaz/mocha-plasma",
+        "BugReportUrl": "https://github.com/akanbaz/mocha-plasma/issues"
+    },
+    "X-KWin-Exclusive-Category": "toplevel-open-close-animation",
+    "X-Plasma-API": "javascript"
+}

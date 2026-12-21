@@ -21,6 +21,7 @@
       <default>1500</default>
     </entry>
     <entry name="style" type="String"><default>tinted</default></entry>
+    <entry name="gpuIndex" type="Int"><default>0</default></entry>
     <entry name="flavour" type="String"><default>mocha</default></entry>
     <entry name="accent" type="String"><default>auto</default></entry>
   </group>

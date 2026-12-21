@@ -3,26 +3,14 @@
 # Used by the Mocha Clipboard widget after it sets the clipboard and closes.
 # Waits until focus has really returned to the app you were using (not the
 # clipboard popup), then sends Ctrl+V, or Ctrl+Shift+V in terminals.
-# Needs ydotoold (systemctl --user enable --now ydotool.service).
+# Needs ydotoold (systemctl --user enable --now ydotool.service). KWin answers over D-Bus
+# (kwin-ask.py, with python-gobject; without it, through the user journal).
 set -u
 
-js="$(dirname "$(readlink -f "$0")")/active-class.js"
+here="$(dirname "$(readlink -f "$0")")"
 
 # Print the resource class of the active window (empty if KWin doesn't answer).
-active_class() {
-    [ -f "$js" ] || return 0
-    local ts name id out
-    ts=$(date '+%Y-%m-%d %H:%M:%S.%N' | cut -c1-23)
-    name="mochapaste$$_$RANDOM"
-    id=$(qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript "$js" "$name" 2>/dev/null) || return 0
-    qdbus6 org.kde.KWin "/Scripting/Script$id" org.kde.kwin.Script.run >/dev/null 2>&1
-    qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript "$name" >/dev/null 2>&1
-    for _ in $(seq 1 25); do   # up to ~0.5 s for the answer to reach the journal
-        out=$(journalctl --user --since "$ts" -o cat --no-pager 2>/dev/null | grep -m1 -oP 'MOCHAACTIVE \K.*')
-        [ -n "$out" ] && { echo "$out"; return 0; }
-        sleep 0.02
-    done
-}
+active_class() { python3 "$here/kwin-ask.py" "$here/active-class.js" 0.5 2>/dev/null; }
 
 # Wait (up to ~1.2 s) for focus to leave plasmashell, i.e. for the popup to be
 # gone and the previous app to be active again.
@@ -36,12 +24,15 @@ for _ in $(seq 1 8); do
     esac
 done
 
-# evdev keycodes: 29 = Left Ctrl, 42 = Left Shift, 47 = V
+# evdev keycodes: 29 = Left Ctrl, 42 = Left Shift; V is wherever "v" is in your layout
+# (47 on QWERTY and AZERTY, 52 on Dvorak), so the paste works on any keyboard layout.
+v=$(python3 "$here/paste-key.py" 2>/dev/null)
+[[ $v =~ ^[0-9]+$ ]] || v=47
 case "${cls,,}" in
     *konsole*|*alacritty*|*kitty*|*foot*|*wezterm*|*ghostty*|*yakuake*|*terminal*|*tilix*|*terminator*)
-        keys="29:1 42:1 47:1 47:0 42:0 29:0" ;;
+        keys="29:1 42:1 $v:1 $v:0 42:0 29:0" ;;
     *)
-        keys="29:1 47:1 47:0 29:0" ;;
+        keys="29:1 $v:1 $v:0 29:0" ;;
 esac
 
 exec ydotool key $keys

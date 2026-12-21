@@ -1,0 +1,22 @@
+{
+    "KPackageStructure": "Plasma/LayoutTemplate",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Anand Kumar Anbazhagan"
+            }
+        ],
+        "Category": "",
+        "Description": "Mocha Surf with media by the launcher, a centred clock, and the right side in one glass well",
+        "EnabledByDefault": true,
+        "Id": "io.github.akanbaz.mocha.panel.surf-grouped",
+        "License": "GPL-2.0-or-later",
+        "Name": "Mocha Surf Grouped",
+        "Version": "0.2.0",
+        "Website": "https://github.com/akanbaz/mocha-plasma"
+    },
+    "X-Plasma-ContainmentCategories": [
+        "panel"
+    ],
+    "X-Plasma-Shell": "plasmashell"
+}

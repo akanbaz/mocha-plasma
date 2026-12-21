@@ -39,8 +39,8 @@ PlasmoidItem {
     Sensors.Sensor { id: ram;     sensorId: "memory/physical/usedPercent"; updateRateLimit: Plasmoid.configuration.interval }
     Sensors.Sensor { id: ramUsed; sensorId: "memory/physical/used";        updateRateLimit: 3000 }
     Sensors.Sensor { id: ramTot;  sensorId: "memory/physical/total";       updateRateLimit: 10000 }
-    Sensors.Sensor { id: gpu;     sensorId: "gpu/gpu0/usage";              updateRateLimit: Plasmoid.configuration.interval }
-    Sensors.Sensor { id: gpuName; sensorId: "gpu/gpu0/name";               updateRateLimit: 60000 }
+    Sensors.Sensor { id: gpu;     sensorId: "gpu/gpu" + Plasmoid.configuration.gpuIndex + "/usage";              updateRateLimit: Plasmoid.configuration.interval }
+    Sensors.Sensor { id: gpuName; sensorId: "gpu/gpu" + Plasmoid.configuration.gpuIndex + "/name";               updateRateLimit: 60000 }
     Sensors.Sensor { id: down;    sensorId: "network/all/download";        updateRateLimit: Plasmoid.configuration.interval }
     Sensors.Sensor { id: up;      sensorId: "network/all/upload";          updateRateLimit: Plasmoid.configuration.interval }
 
@@ -88,8 +88,11 @@ PlasmoidItem {
 
     fullRepresentation: MouseArea {
         id: area
-        Layout.preferredWidth: root.onDesktop ? Kirigami.Units.gridUnit * 17 : pills.implicitWidth
-        Layout.minimumWidth: root.onDesktop ? Kirigami.Units.gridUnit * 13 : pills.implicitWidth
+        // "compact" panel style: CPU over memory as two small meters, for a slim panel
+        readonly property bool compact: !root.onDesktop && Plasmoid.configuration.style === "compact"
+        readonly property real panelWidth: compact ? micro.implicitWidth + Kirigami.Units.smallSpacing * 2 : pills.implicitWidth
+        Layout.preferredWidth: root.onDesktop ? Kirigami.Units.gridUnit * 17 : panelWidth
+        Layout.minimumWidth: root.onDesktop ? Kirigami.Units.gridUnit * 13 : panelWidth
         Layout.preferredHeight: root.onDesktop ? Kirigami.Units.gridUnit * 6 : -1
         Layout.fillHeight: true
         Layout.fillWidth: root.onDesktop
@@ -125,9 +128,19 @@ PlasmoidItem {
                     value: "↓" + root.rate(down.value).trim() + "  ↑" + root.rate(up.value).trim() }
         }
 
+        // ---- panel, "compact" style: CPU over memory, each a mini bar and a value ----
+        Column {
+            id: micro
+            visible: area.compact
+            anchors.centerIn: parent
+            spacing: 1
+            MicroRow { glyph: "\u{f4bc}"; accent: root.mauve; percent: root.num(cpu.value) }
+            MicroRow { glyph: "\u{efc5}"; accent: root.blue; percent: root.num(ram.value) }
+        }
+
         RowLayout {
             id: pills
-            visible: !root.onDesktop
+            visible: !root.onDesktop && !area.compact
             anchors.verticalCenter: parent.verticalCenter
             spacing: Kirigami.Units.smallSpacing
 
@@ -194,6 +207,49 @@ PlasmoidItem {
                 color: meter.accent
                 Behavior on width { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
             }
+        }
+    }
+
+    // one line of the compact panel meters: glyph, a short bar, the value
+    component MicroRow: Row {
+        id: mr
+        property string glyph
+        property color accent
+        property real percent: NaN
+        spacing: Kirigami.Units.smallSpacing
+        Text {
+            text: mr.glyph
+            color: Qt.rgba(mr.accent.r, mr.accent.g, mr.accent.b, 0.9)
+            font.family: root.mono
+            font.pixelSize: 10
+            anchors.verticalCenter: parent.verticalCenter
+        }
+        Rectangle {   // track
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.round(Kirigami.Units.gridUnit * 1.1)
+            height: 3
+            radius: 1.5
+            color: Qt.rgba(1, 1, 1, 0.10)
+            Rectangle {
+                height: parent.height
+                radius: 1.5
+                width: parent.width * (isNaN(mr.percent) ? 0 : Math.max(0, Math.min(1, mr.percent / 100)))
+                color: mr.accent
+                Behavior on width { NumberAnimation { duration: 500; easing.type: Easing.OutCubic } }
+            }
+        }
+        Text {
+            id: v
+            // room for "99%", right-aligned so the two lines' % signs line up; grows only at 100%
+            width: Math.max(fit.width, implicitWidth)
+            horizontalAlignment: Text.AlignRight
+            anchors.verticalCenter: parent.verticalCenter
+            text: isNaN(mr.percent) ? "--%" : Math.round(mr.percent) + "%"
+            color: root.text
+            font.family: root.mono
+            font.pixelSize: 10
+            font.features: { "tnum": 1 }
+            TextMetrics { id: fit; font: v.font; text: "00%" }
         }
     }
 

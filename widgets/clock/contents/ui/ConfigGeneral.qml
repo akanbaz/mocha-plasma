@@ -10,6 +10,8 @@ KCM.SimpleKCM {
     property alias cfg_use24h: use24h.checked
     property alias cfg_showSeconds: showSeconds.checked
     property alias cfg_maxEvents: maxEvents.value
+    property alias cfg_eventDays: eventDays.value
+    property alias cfg_groupByDay: groupByDay.checked
 
     // create the private calendar file (readable only by you) and open it in a text editor
     P5Support.DataSource {
@@ -31,7 +33,20 @@ KCM.SimpleKCM {
         QQC2.SpinBox {
             id: maxEvents
             Kirigami.FormData.label: "Upcoming events shown:"
-            from: 0; to: 8
+            from: 0; to: 12
+        }
+        QQC2.SpinBox {
+            id: eventDays
+            Kirigami.FormData.label: "Look ahead:"
+            enabled: maxEvents.value > 0
+            from: 1; to: 60
+            textFromValue: v => v === 1 ? "1 day" : v + " days"
+            valueFromText: t => parseInt(t) || 14
+        }
+        QQC2.CheckBox {
+            id: groupByDay
+            enabled: maxEvents.value > 0
+            text: "Group events by day (Today, Tomorrow, …)"
         }
         RowLayout {
             Kirigami.FormData.label: "Calendars:"

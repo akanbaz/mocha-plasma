@@ -3,7 +3,7 @@
 
 Sources (merged, each tagged with its calendar name and colour):
   ~/.config/mocha-calendar/ical-url      private secret links, one per line
-                                         (chmod 600, never part of the backup repo)
+                                         (chmod 600: keep it out of backups you share)
   ~/.config/mocha-calendar/public-feeds  public calendars, one per line:
                                          Name|#colour|https://...ics   (safe to back up)
 
@@ -60,9 +60,10 @@ def sources():
     return srcs
 
 
-
 def fetch(url):
     """Return (bytes or None, stale flag). Uses a shared 10-minute cache."""
+    if not url.lower().startswith(("https://", "http://")):
+        return None, True   # only web feeds: never file:// or other schemes from the feeds files
     CACHE.mkdir(parents=True, exist_ok=True)
     os.chmod(CACHE, 0o700)
     raw_path = CACHE / ("feed-" + hashlib.sha1(url.encode()).hexdigest()[:16] + ".ics")
@@ -90,8 +91,7 @@ def main():
     limit = int(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2].isdigit() else 12
 
     srcs = sources()
-    snap = None
-    if not srcs and snap is None:
+    if not srcs:
         out({"ok": False, "error": "no-link"})
     try:
         import icalendar
@@ -113,11 +113,17 @@ def main():
             continue
         try:
             cal = icalendar.Calendar.from_ical(raw)
+            # one malformed event (no DTSTART) makes recurring_ical_events raise for the
+            # whole feed: drop such events instead of losing the calendar
+            cal.subcomponents[:] = [c for c in cal.subcomponents
+                                    if not (c.name == "VEVENT" and c.get("DTSTART") is None)]
             found = recurring_ical_events.of(cal).between(start, end)
         except Exception:
             failed += 1
             continue
         for ev in found:
+            if ev.get("DTSTART") is None:
+                continue  # malformed event: skip it rather than lose the whole calendar
             s = ev.get("DTSTART").dt
             e = ev.get("DTEND").dt if ev.get("DTEND") else None
             all_day = not isinstance(s, dt.datetime)
@@ -139,8 +145,7 @@ def main():
                 "color": src["color"],
             })
 
-
-    if srcs and failed == len(srcs) and snap is None:
+    if srcs and failed == len(srcs):
         out({"ok": False, "error": "download failed"})
     events.sort(key=lambda x: (x["start"], not x["allDay"]))
     out({"ok": True, "events": events[:limit], "stale": stale,

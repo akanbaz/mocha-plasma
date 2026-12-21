@@ -41,7 +41,7 @@ PlasmoidItem {
     Mpris.Mpris2Model { id: mpris }
 
     // Pick the player to show: KDE's current player, unless it is a placeholder such as
-    // the "about:blank" page Brave's picture-in-picture window registers; then prefer a
+    // the "about:blank" page a browser's picture-in-picture window registers; then prefer a
     // player that is playing a real track.
     property int playersTick: 0
     Instantiator {
@@ -141,9 +141,9 @@ PlasmoidItem {
             .replace(/\s+/g, " ").trim();
     }
 
-    // Brave's picture-in-picture page reports itself as "about:blank" with no title; the
+    // A Chromium-based browser's picture-in-picture page (Brave, Chrome...) reports itself as "about:blank" with no title; the
     // song's name is still in the YouTube window's title ("YouTube - (35) Song - YouTube"
-    // for the app, "Song - YouTube - Brave Origin" for a tab), so borrow it from there.
+    // for the app, "Song - YouTube - <browser name>" for a tab), so borrow it from there.
     TaskManager.TasksModel {
         id: ytTasks
         filterByVirtualDesktop: false
@@ -159,7 +159,7 @@ PlasmoidItem {
         for (let i = 0; i < ytTasks.count; i++) {
             let t = String(ytTasks.data(ytTasks.index(i, 0), Qt.DisplayRole) || "");
             if (!/YouTube/.test(t) || /^YouTube$/.test(t)) continue;
-            t = t.replace(/ - Brave Origin$/, "").replace(/^YouTube - /, "").replace(/ - YouTube$/, "")
+            t = t.replace(/\s+[-—]\s+(Brave( Origin)?|Chromium|Google Chrome|Vivaldi|Microsoft Edge|Opera|(Mozilla )?Firefox)$/, "").replace(/^YouTube - /, "").replace(/ - YouTube$/, "")
                  .replace(/^\(\d+\)\s*/, "").trim();
             if (t && t !== "YouTube") return t;
         }

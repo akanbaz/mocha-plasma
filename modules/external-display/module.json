@@ -1,0 +1,15 @@
+{
+  "id": "external-display",
+  "title": "External display",
+  "description": "At login, make a connected external monitor the primary display, with the laptop screen to its right. User-level; changes nothing when no monitor is connected.",
+  "depends": [
+    "libkscreen",
+    "python"
+  ],
+  "optdepends": [],
+  "network": false,
+  "files": [
+    ".local/share/mocha-plasma/external-display/prefer_external_display.py",
+    ".config/autostart/mocha-prefer-external-display.desktop"
+  ]
+}

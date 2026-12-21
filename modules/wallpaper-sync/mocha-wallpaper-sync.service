@@ -1,0 +1,12 @@
+[Unit]
+Description=Sync Plasma wallpaper to all screens and lock screen
+After=plasma-plasmashell.service
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/mocha-wallpaper-sync --watch
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=plasma-workspace.target

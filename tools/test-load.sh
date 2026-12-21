@@ -6,7 +6,7 @@ set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
 secs="${SECS:-6}"
 names=("$@")
-[ ${#names[@]} -gt 0 ] || names=($(ls "$root/widgets"))
+[ ${#names[@]} -gt 0 ] || mapfile -t names < <(ls "$root/widgets")
 fail=0
 for n in "${names[@]}"; do
     dir="$root/build/io.github.akanbaz.mocha.$n"

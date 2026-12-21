@@ -12,12 +12,23 @@ KCM.SimpleKCM {
     property alias cfg_showNet: net.checked
     property int cfg_interval
     property string cfg_style
+    property alias cfg_gpuIndex: gpuIndex.value
 
     Kirigami.FormLayout {
         QQC2.CheckBox { id: cpu; Kirigami.FormData.label: "Show:"; text: "CPU" }
         QQC2.CheckBox { id: ram; text: "Memory" }
         QQC2.CheckBox { id: gpu; text: "GPU" }
         QQC2.CheckBox { id: net; text: "Network speed" }
+        QQC2.SpinBox {
+            id: gpuIndex
+            Kirigami.FormData.label: "GPU:"
+            enabled: gpu.checked
+            from: 0; to: 7
+            textFromValue: v => "GPU " + (v + 1)
+            valueFromText: t => Math.max(0, parseInt(t.replace(/\D/g, "")) - 1)
+            QQC2.ToolTip.visible: hovered
+            QQC2.ToolTip.text: "For computers with more than one graphics card. GPU 1 is the first one System Monitor lists."
+        }
         QQC2.SpinBox {
             Kirigami.FormData.label: "Update every:"
             from: 5; to: 100; stepSize: 5   // tenths of a second
@@ -29,9 +40,10 @@ KCM.SimpleKCM {
         QQC2.ComboBox {
             implicitContentWidthPolicy: QQC2.ComboBox.WidestText
             Kirigami.FormData.label: "Pill style:"
-            model: [{ id: "tinted", label: "Tinted" }, { id: "graphite", label: "Graphite (neutral)" }]
+            model: [{ id: "tinted", label: "Tinted" }, { id: "graphite", label: "Graphite (neutral)" },
+                    { id: "compact", label: "Compact meters (CPU and memory)" }]
             textRole: "label"; valueRole: "id"
-            currentIndex: cfg_style === "graphite" ? 1 : 0
+            currentIndex: Math.max(0, ["tinted", "graphite", "compact"].indexOf(cfg_style))
             onActivated: cfg_style = currentValue
         }
         QQC2.ComboBox {
