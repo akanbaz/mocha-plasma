@@ -538,7 +538,7 @@ modules_list() {
 
 # Set up what config.toml lists. Each step runs on its own: one that fails is reported, the rest go on.
 apply() {
-    local file="${1:-${XDG_CONFIG_HOME:-$HOME/.config}/mocha-plasma/config.toml}" plan line key val failed=0
+    local file="${1:-${XDG_CONFIG_HOME:-$HOME/.config}/mocha-plasma/config.toml}" plan key val failed=0
     if [ ! -f "$file" ]; then
         echo "no config at $file; start from the example:" >&2
         echo "  mkdir -p ${file%/*} && cp $root/config.example.toml $file" >&2
