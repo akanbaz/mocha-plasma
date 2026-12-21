@@ -139,8 +139,29 @@ check "apply --dry-run config.example.toml validates cleanly" \
 
 mkdir -p "$XDG_CONFIG_HOME" "$XDG_STATE_HOME/mocha-plasma"
 printf '[Containments][1]\nactivityId=test\n' >"$XDG_CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc"
+# a Plasma that answers: no stack yet, each added widget gets an id and a height of 100
+cp "$T/bin/qdbus6" "$T/qdbus6.saved"
+cat >"$T/bin/qdbus6" <<EOF
+#!/bin/bash
+echo "qdbus6 \$*" >>"$T/calls"
+case "\$*" in
+    *addWidget*) echo "id 7" ;;
+    *"w.id == 7"*) n=\$(grep -c addWidget "$T/calls"); echo "\$(( 48 + (n - 1) * 100 )) 100" ;;
+    *) echo "" ;;
+esac
+EOF
+chmod +x "$T/bin/qdbus6"
+: >"$T/calls"
 out=$("$cli" setup desktop-card)
 check "setup desktop-card backs up appletsrc with a timestamp" \
     'ls "$XDG_STATE_HOME"/mocha-plasma/plasma-org.kde.plasma.desktop-appletsrc.[0-9]*-[0-9]* >/dev/null 2>&1 && [[ $out == *"backed up"* ]]'
+check "setup desktop-card places three sections" '[[ $out == *"placed the stacked card (3 widgets)"* ]]'
+check "setup desktop-card puts each section where the one above ends" \
+    'grep -q "addWidget(.*stats., 48, 248," "$T/calls"'
+printf '#!/bin/bash\necho "qdbus6 $*" >>"%s/calls"\necho "clock, weather, stats"\n' "$T" >"$T/bin/qdbus6"
+out=$("$cli" setup desktop-card)
+check "setup desktop-card leaves an existing stack alone" \
+    '[[ $out == *"already has a stacked card"* ]] && [ "$(grep -c addWidget "$T/calls")" = 3 ]'
+cp "$T/qdbus6.saved" "$T/bin/qdbus6"
 
 [ $fails = 0 ] && echo "CLI test passed" || { echo "CLI test: $fails failure(s)"; exit 1; }

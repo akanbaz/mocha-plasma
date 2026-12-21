@@ -868,12 +868,14 @@ place_desktop_card() {
     else
         echo "no appletsrc at $appletsrc yet (nothing to back up)"
     fi
-    local placed
-    placed=$(qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "
-        var ds = desktops(), d = ds[0], i;
-        for (i = 0; i < ds.length; ++i) { if (ds[i].screen == 0) { d = ds[i]; break; } }
-        var stacked = [];
-        if (d) {
+    # screen 0's desktop, as a script prelude
+    local desk="var ds = desktops(), d = ds[0], i;
+        for (i = 0; i < ds.length; ++i) { if (ds[i].screen == 0) { d = ds[i]; break; } }"
+    local found
+    found=$(qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$desk
+        if (!d) { print('no-desktop'); }
+        else {
+            var stacked = [];
             d.widgets().forEach(function (w) {
                 var t = w.type.replace('$prefix.', '');
                 if (['clock', 'weather', 'stats'].indexOf(t) < 0) return;
@@ -881,35 +883,40 @@ place_desktop_card() {
                 var r = String(w.readConfig('railPosition', ''));
                 if (r == 'top' || r == 'middle' || r == 'bottom') stacked.push(t);
             });
-        }
-        if (!d) { print('no desktop containment\\n'); }
-        else if (stacked.length) {
-            print('the desktop already has a stacked card (' + stacked.join(', ') + '): left as it is\\n');
-        }
-        else {
-            var x = 40, y = 40, w = 306, added = 0, failed = [];
-            var specs = [['clock', 'top', 340], ['weather', 'middle', 220], ['stats', 'bottom', 120]];
-            specs.forEach(function (s) {
-                var n = d.addWidget('$prefix.' + s[0], x, y, w, s[2]);
-                if (!n) { failed.push(s[0]); y += s[2]; return; }
-                n.currentConfigGroup = ['General'];
-                n.writeConfig('railPosition', s[1]);
-                added++;
-                y += s[2];
-            });
-            if (failed.length) {
-                print('could not add: ' + failed.join(', ') + ' (placed ' + added + ' of ' + specs.length + ')\\n');
-            } else {
-                print('placed the stacked card (' + added + ' widgets)\\n');
-            }
+            print(stacked.join(', '));
         }") || { echo "setup: couldn't place the desktop card (is Plasma running?)" >&2; return 1; }
-    [ -z "$placed" ] || printf '%s\n' "$placed"
-    case "$placed" in
-        *"could not add"*|*"no desktop containment"*)
-            echo "setup: couldn't place the desktop card" >&2
-            return 1
-            ;;
+    case "$found" in
+        no-desktop) echo "setup: couldn't place the desktop card (no desktop on the first screen)" >&2; return 1 ;;
+        ?*) echo "the desktop already has a stacked card ($found): left as it is"; return 0 ;;
     esac
+    # Add the sections top to bottom. Plasma grows each one to the height its content needs
+    # (snapped to its grid), so read where each ends before placing the next right below it.
+    local y=48 spec t rail h out id geo added=0 failed=""
+    for spec in clock:top:336 weather:middle:32 stats:bottom:32; do
+        IFS=: read -r t rail h <<<"$spec"
+        out=$(qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$desk
+            var n = d.addWidget('$prefix.$t', 48, $y, 320, $h);
+            if (n) { n.currentConfigGroup = ['General']; n.writeConfig('railPosition', '$rail'); print('id ' + n.id); }") || out=""
+        id=${out#id }
+        if [[ $out != "id "* || ! $id =~ ^[0-9]+$ ]]; then failed+=" $t"; continue; fi
+        added=$((added + 1))
+        sleep 1
+        geo=$(qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$desk
+            d.widgets().forEach(function (w) {
+                if (w.id == $id) print(Math.round(w.geometry.y) + ' ' + Math.round(w.geometry.height));
+            });") || geo=""
+        if [[ $geo =~ ^([0-9]+)\ ([0-9]+)$ ]]; then
+            y=$((BASH_REMATCH[1] + BASH_REMATCH[2]))
+        else
+            y=$((y + h))
+        fi
+    done
+    if [ -n "$failed" ]; then
+        echo "could not add:$failed (placed $added of 3)"
+        echo "setup: couldn't place the desktop card" >&2
+        return 1
+    fi
+    echo "placed the stacked card ($added widgets)"
     echo "Configure Weather's place and Calendar's links from each widget's settings."
 }
 

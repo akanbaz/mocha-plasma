@@ -28,7 +28,8 @@ PlasmoidItem {
     readonly property color peach: pal.peach
     readonly property color blue: pal.blue
     readonly property color sky: pal.sky
-    readonly property string mono: "JetBrainsMono Nerd Font"
+    readonly property string mono: "JetBrainsMono Nerd Font"   // icon glyphs only; text uses the system font
+    readonly property real pad: Kirigami.Units.largeSpacing * 1.5    // section padding, as in Stats
 
     // the card draws its own glossy glass (below), so no Plasma frame
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
@@ -78,7 +79,11 @@ PlasmoidItem {
         Layout.maximumWidth: Number.POSITIVE_INFINITY
         Layout.maximumHeight: Number.POSITIVE_INFINITY
         Layout.preferredWidth: Kirigami.Units.gridUnit * 17
-        Layout.preferredHeight: col.implicitHeight + Kirigami.Units.largeSpacing * 2
+        // the same padding above and below the content as every other section of the card
+        // (Plasma snaps desktop widgets to a grid of small-icon cells and grows them to their
+        // minimum: half a cell less lets it snap to the nearest cell, not always the next one up)
+        Layout.preferredHeight: col.implicitHeight + root.pad * 2 - Kirigami.Units.iconSizes.small / 2
+        Layout.minimumHeight: Plasmoid.formFactor === PlasmaCore.Types.Planar ? col.implicitHeight + root.pad * 2 - Kirigami.Units.iconSizes.small / 2 : -1
         Layout.minimumWidth: Kirigami.Units.gridUnit * 13
         hoverEnabled: true
         cursorShape: root.data["Credit Url"] ? Qt.PointingHandCursor : Qt.ArrowCursor
@@ -91,9 +96,14 @@ PlasmoidItem {
 
         ColumnLayout {
             id: col
-            anchors.fill: parent
-            anchors.margins: Kirigami.Units.largeSpacing
-            spacing: Kirigami.Units.largeSpacing
+            // natural height, centred: the space above and below stays even at any widget height
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.leftMargin: Kirigami.Units.largeSpacing * 2    // as Stats
+            anchors.rightMargin: Kirigami.Units.largeSpacing * 2
+            // the line between now and the forecast gets the same room as the lines between sections
+            spacing: root.pad
 
             // ---- now ----
             RowLayout {
@@ -124,7 +134,8 @@ PlasmoidItem {
                     }
                     QQC2.Label {
                         Layout.fillWidth: true
-                        visible: root.ready
+                        // hidden, not removed, until the weather arrives: the card keeps its height
+                        opacity: root.ready ? 1 : 0
                         textFormat: Text.StyledText
                         text: root.place
                               + (root.today ? "  ·  <font color='" + root.peach + "'>↑" + root.temp(root.today.high) + "</font>"
@@ -143,7 +154,7 @@ PlasmoidItem {
                 Layout.preferredHeight: 1
                 color: root.text
                 opacity: 0.08
-                visible: days.count > 0
+                visible: Plasmoid.configuration.forecastDays > 0
             }
             RowLayout {
                 Layout.fillWidth: true
@@ -151,8 +162,10 @@ PlasmoidItem {
                 uniformCellSizes: true      // every day column gets the same width
                 Repeater {
                     id: days
-                    model: root.ready ? Math.min(Plasmoid.configuration.forecastDays,
-                                                 Math.max(0, Number(root.data["Total Weather Days"] || 0) - 1)) : 0
+                    // blank columns while loading, so the card is already its full height and
+                    // doesn't grow out of a stack when the forecast arrives
+                    model: !root.ready ? Plasmoid.configuration.forecastDays : Math.min(Plasmoid.configuration.forecastDays,
+                                                 Math.max(0, Number(root.data["Total Weather Days"] || 0) - 1))
                     delegate: ColumnLayout {
                         required property int index
                         readonly property var f: root.forecast(index + 1)
@@ -165,7 +178,8 @@ PlasmoidItem {
                             Layout.alignment: Qt.AlignHCenter
                             text: f ? f.day : ""
                             color: root.subtext
-                            font.pointSize: Kirigami.Theme.smallFont.pointSize - 0.5
+                            font.pointSize: Kirigami.Theme.smallFont.pointSize
+                            font.weight: Font.DemiBold
                         }
                         Kirigami.Icon {
                             Layout.alignment: Qt.AlignHCenter
@@ -181,23 +195,35 @@ PlasmoidItem {
                             Layout.alignment: Qt.AlignHCenter
                             text: f ? root.temp(f.high) : ""
                             color: root.peach
-                            font.family: root.mono
-                            font.pointSize: Kirigami.Theme.smallFont.pointSize - 0.5
+                            font.pointSize: Kirigami.Theme.smallFont.pointSize
+                            font.features: { "tnum": 1 }
                         }
                         QQC2.Label {
                             Layout.alignment: Qt.AlignHCenter
                             text: f ? root.temp(f.low) : ""
                             color: root.blue
-                            font.family: root.mono
-                            font.pointSize: Kirigami.Theme.smallFont.pointSize - 0.5
+                            font.pointSize: Kirigami.Theme.smallFont.pointSize
+                            font.features: { "tnum": 1 }
                             opacity: 0.9
                         }
-                        QQC2.Label {
+                        // chance of rain: the drop is a Nerd Font glyph, the number the system font;
+                        // kept (invisible) below 20% so every column has the same height
+                        RowLayout {
                             Layout.alignment: Qt.AlignHCenter
-                            text: f && Number(f.rain) >= 20 ? "\u{f058c} " + f.rain + "%" : " "
-                            color: root.sky
-                            font.family: root.mono
-                            font.pointSize: Kirigami.Theme.smallFont.pointSize - 0.5
+                            spacing: 2
+                            opacity: f && Number(f.rain) >= 20 ? 1 : 0
+                            QQC2.Label {
+                                text: "\u{f058c}"
+                                color: root.sky
+                                font.family: root.mono
+                                font.pointSize: Kirigami.Theme.smallFont.pointSize
+                            }
+                            QQC2.Label {
+                                text: f ? f.rain + "%" : ""
+                                color: root.sky
+                                font.pointSize: Kirigami.Theme.smallFont.pointSize
+                                font.features: { "tnum": 1 }
+                            }
                         }
                     }
                 }

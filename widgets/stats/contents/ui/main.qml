@@ -93,7 +93,10 @@ PlasmoidItem {
         readonly property real panelWidth: compact ? micro.implicitWidth + Kirigami.Units.smallSpacing * 2 : pills.implicitWidth
         Layout.preferredWidth: root.onDesktop ? Kirigami.Units.gridUnit * 17 : panelWidth
         Layout.minimumWidth: root.onDesktop ? Kirigami.Units.gridUnit * 13 : panelWidth
-        Layout.preferredHeight: root.onDesktop ? Kirigami.Units.gridUnit * 6 : -1
+        // the same padding above and below the meters as every other section of the card
+        // (half a grid cell less, so Plasma's snap lands on the nearest cell; see Weather)
+        Layout.preferredHeight: root.onDesktop ? meters.implicitHeight + Kirigami.Units.largeSpacing * 3 - Kirigami.Units.iconSizes.small / 2 : -1
+        Layout.minimumHeight: root.onDesktop ? meters.implicitHeight + Kirigami.Units.largeSpacing * 3 - Kirigami.Units.iconSizes.small / 2 : -1
         Layout.fillHeight: true
         Layout.fillWidth: root.onDesktop
         Layout.maximumWidth: root.onDesktop ? Number.POSITIVE_INFINITY : -1
@@ -110,13 +113,17 @@ PlasmoidItem {
             rail: Plasmoid.configuration.railPosition
         }
         GridLayout {
+            id: meters
             visible: root.onDesktop
             // natural height, centred, so the space above and below the meters stays even
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            anchors.leftMargin: Kirigami.Units.largeSpacing * 1.5
-            anchors.rightMargin: Kirigami.Units.largeSpacing * 1.5
+            // the labels carry a little room above their letters, the bars none below: even it out
+            anchors.verticalCenterOffset: -Math.round(Kirigami.Units.smallSpacing / 2)
+            // lines up with the Calendar's and Weather's first letters
+            anchors.leftMargin: Kirigami.Units.largeSpacing * 2
+            anchors.rightMargin: Kirigami.Units.largeSpacing * 2
             columns: 2
             rowSpacing: Kirigami.Units.largeSpacing * 1.75
             columnSpacing: Kirigami.Units.largeSpacing * 2.5
@@ -189,7 +196,6 @@ PlasmoidItem {
             Text {
                 text: meter.value
                 color: root.text
-                font.family: root.mono
                 font.pointSize: meter.label === "NET" ? Kirigami.Theme.smallFont.pointSize + 0.5 : Kirigami.Theme.defaultFont.pointSize + 1
                 font.weight: Font.DemiBold
                 font.features: { "tnum": 1 }

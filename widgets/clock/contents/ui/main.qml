@@ -179,7 +179,12 @@ PlasmoidItem {
         ColumnLayout {
             id: col
             anchors.fill: parent
-            anchors.margins: Kirigami.Units.largeSpacing
+            // the same side and top padding as the other sections of the card
+            anchors.margins: Kirigami.Units.largeSpacing * 1.5
+            anchors.leftMargin: Kirigami.Units.largeSpacing
+            anchors.rightMargin: Kirigami.Units.largeSpacing
+            // the day cells already have room below their numbers
+            anchors.bottomMargin: Kirigami.Units.largeSpacing
             spacing: Kirigami.Units.smallSpacing
 
             // one compact line: ‹ November 2026 ›  (click the month for today) ... time
@@ -201,7 +206,7 @@ PlasmoidItem {
                     color: root.subtext
                     font.pointSize: Kirigami.Theme.smallFont.pointSize + 0.5
                     font.features: { "tnum": 1 }
-                    Layout.rightMargin: Kirigami.Units.smallSpacing
+                    Layout.rightMargin: Kirigami.Units.largeSpacing   // ends where the other sections' text ends
                 }
             }
 
